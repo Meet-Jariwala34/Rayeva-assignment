@@ -62,13 +62,13 @@ export default function Admin(){
   async function approve(){
     if(!result||activeRequest.current)return;
     activeRequest.current=true;setBusy('save');setFailure('');
-    try{await api.post('/ai/insert',{name,description,category:result.category,subCategory:result.subcategory,seoTags:result.seo_tags,filter:result.filters},auth(token));setNotice('Product saved successfully.');setResult(null);setName('');setDescription('');}
+    try{await api.post('/ai/insert',{name,description,category:result.category,subCategory:result.subcategory,seoTags:result.seo_tags,filter:result.filters},auth(token));setNotice('Product saved as a draft. Set its price and publish in Store operations.');setResult(null);setName('');setDescription('');}
     catch(e){setFailure(errorMessage(e));}finally{activeRequest.current=false;setBusy('');}
   }
   function logout(){localStorage.removeItem('token');localStorage.removeItem('expired');navigate('/admin-login');}
   if(!verified)return <div className="rv-workspace rv-center"><div className="rv-card"><Leaf size={28}/><h2>{loading?'Opening workspace…':'Unable to open workspace'}</h2>{failure&&<p>{failure}</p>}<Link to="/admin-login">Return to sign in</Link></div></div>;
   return <div ref={root} className="rv-workspace">
-    <header className="rv-topbar"><Link className="rv-brand" to="/"><span className="rv-logo"><Leaf size={22}/></span>Rayeva</Link><div className="rv-top-actions"><span className={'rv-status '+(connection==='Live'?'rv-online':'')}>{connection==='Live'?<i/>:<WifiOff size={14}/>} {connection}</span><button className="rv-ghost" onClick={logout}>Sign out</button></div></header>
+    <header className="rv-topbar"><Link className="rv-brand" to="/"><span className="rv-logo"><Leaf size={22}/></span>Rayeva</Link><div className="rv-top-actions"><Link className="rv-ghost" to="/admin/commerce">Store operations</Link><span className={'rv-status '+(connection==='Live'?'rv-online':'')}>{connection==='Live'?<i/>:<WifiOff size={14}/>} {connection}</span><button className="rv-ghost" onClick={logout}>Sign out</button></div></header>
     <main className="rv-shell">
       <section className="rv-heading rv-enter"><div><p className="rv-kicker">ADMIN WORKSPACE</p><h1>Commerce dashboard</h1><p>Manage product intelligence and keep customer conversations in view.</p></div></section>
       <div className="rv-stat-grid rv-enter"><div className="rv-stat"><MessageCircle size={19}/><span>Conversations</span><strong>{users.length}</strong></div><div className="rv-stat"><CircleAlert size={19}/><span>Needs attention</span><strong>{users.filter(u=>u.mood<0).length}</strong></div><div className="rv-stat"><Check size={19}/><span>Satisfied</span><strong>{users.filter(u=>u.mood>0).length}</strong></div></div>

@@ -1,0 +1,14 @@
+const router=require('express').Router();
+const {authAdmin,authUser}=require('../controllers/authenticate.controllers');
+const c=require('../controllers/shop.controller');
+const {limit}=require('../services/limits');
+const checkoutLimit=limit({max:12,windowMs:60000,key:req=>req.auth.id});
+router.get('/products',c.catalog);
+router.post('/quote',c.cartQuote);
+router.post('/checkout',authUser,checkoutLimit,c.checkout);
+router.get('/orders',authUser,c.orders);
+router.get('/admin/products',authAdmin,c.adminCatalog);
+router.post('/admin/products/:id',authAdmin,c.updateProduct);
+router.get('/admin/orders',authAdmin,c.adminOrders);
+router.post('/admin/orders/:id/status',authAdmin,c.advance);
+module.exports=router;

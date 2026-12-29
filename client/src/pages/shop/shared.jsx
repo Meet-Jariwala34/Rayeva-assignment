@@ -1,0 +1,4 @@
+import {useState} from 'react';
+import {Package,ChevronLeft,ChevronRight} from 'lucide-react';
+export function ProductPhoto({imageUrl,name}){const [failedUrl,setFailedUrl]=useState(null);return <div className="shop-product-photo">{imageUrl&&failedUrl!==imageUrl?<img src={imageUrl} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailedUrl(imageUrl)}/>:<Package size={42} strokeWidth={1.3}/>}</div>}
+export function Paging({page,total,perPage,onChange}){return total>perPage?<div className="shop-paging"><button className="shop-secondary" disabled={page<=1} onClick={()=>onChange(page-1)}><ChevronLeft size={16}/> Previous</button><span>{page} / {Math.ceil(total/perPage)}</span><button className="shop-secondary" disabled={page*perPage>=total} onClick={()=>onChange(page+1)}>Next <ChevronRight size={16}/></button></div>:null}
