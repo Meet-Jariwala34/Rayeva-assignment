@@ -7,6 +7,7 @@ const productSchema = new mongoose.Schema({
     stock: {type:Number,min:0,max:1000000,validate:Number.isSafeInteger},
     demoSku: {type:String,enum:["care","kitchen","daily"],unique:true,sparse:true},
     published: {type:Boolean,default:false},
+    imageData: {type:Buffer,select:false},
     imageUrl: {type:String,default:"",maxlength:500},
     //The description that is given by the employee to the company
     description : {
