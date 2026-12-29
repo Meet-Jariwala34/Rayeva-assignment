@@ -7,7 +7,7 @@ router.get('/admin',authAdmin,(req,res)=>{
 });
 
 router.get('/user',authUser,(req,res)=>{
-    res.json({success : true , message : "You are logged-in"})
+    res.json({success : true , message : "You are logged-in",user:{id:req.auth.id,name:req.auth.name}})
 });
 
 module.exports = router;

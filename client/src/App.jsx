@@ -7,6 +7,7 @@ import Demo from './pages/error/demo'
 import Account from './pages/shop/Account'
 import LoginAdmin from './pages/login/LoginAdmin'
 import {CartProvider} from './services/cart'
+import ProductDetail from './pages/shop/ProductDetail'
 import Shop from './pages/shop/Shop'
 import Cart from './pages/shop/Cart'
 import Orders from './pages/shop/Orders'
@@ -28,10 +29,11 @@ export default function App() {
       <Suspense fallback={<div role="status" className="p-8">Loading workspace…</div>}><Routes>
         <Route path='/' element={<Home/>}/>
         <Route path='/demo' element={<Demo/>}/>
-        <Route path='/login' element={<Account/>}/>
+        <Route path='/login' element={<Account key="login"/>}/>
         <Route path='/admin-login' element={<LoginAdmin/>}/>
-        <Route path='/signup' element={<Account signup/>}/>
+        <Route path='/signup' element={<Account key="signup" signup/>}/>
         <Route path='/shop' element={<Shop/>}/>
+        <Route path='/shop/:id' element={<ProductDetail/>}/>
         <Route path='/cart' element={<Cart/>}/>
         <Route path='/orders' element={<Orders/>}/>
         <Route path='/admin/commerce' element={<Commerce/>}/>

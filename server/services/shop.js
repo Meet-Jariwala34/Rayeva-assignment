@@ -3,10 +3,10 @@ const validId=id=>typeof id==='string'&&/^[a-f0-9]{24}$/i.test(id);
 const validPrice=p=>Number.isSafeInteger(p)&&p>0&&p<=100000000;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 function listing(body={}){
- const name=text(body.name,100),imageUrl=text(body.imageUrl,500),pricePaise=body.pricePaise,published=body.published;
- if(!name||!validPrice(pricePaise)||typeof published!=='boolean')return null;
+ const name=text(body.name,100),imageUrl=text(body.imageUrl,500),pricePaise=body.pricePaise,published=body.published,stock=body.stock;
+ if(!name||!validPrice(pricePaise)||typeof published!=='boolean'||!Number.isSafeInteger(stock)||stock<0||stock>1000000)return null;
  if(imageUrl){try{const u=new URL(imageUrl);if(u.protocol!=='https:'||u.username||u.password)return null;}catch{return null;}}
- return {name,imageUrl,pricePaise,published};
+ return {name,imageUrl,pricePaise,published,stock};
 }
 function cartInput(items){
  if(!Array.isArray(items)||!items.length||items.length>25)return null;
@@ -20,7 +20,8 @@ function quote(items,products){
  const lines=items.map(item=>{
   const p=map.get(item.product);
   if(!p||p.published!==true||!validPrice(p.pricePaise)||!p.name)throw new Error('A product is no longer available. Update your cart.');
-  return {product:item.product,name:p.name,quantity:item.quantity,unitPricePaise:p.pricePaise,imageUrl:p.imageUrl||''};
+  if(!Number.isSafeInteger(p.stock)||p.stock<item.quantity)throw new Error(p.name+' is out of stock or has insufficient quantity.');
+  return {product:item.product,name:p.name,quantity:item.quantity,unitPricePaise:p.pricePaise,imageUrl:p.imageUrl||'',stock:p.stock,demoSku:p.demoSku};
  });
  return {items:lines,totalAmountPaise:lines.reduce((sum,i)=>sum+i.quantity*i.unitPricePaise,0)};
 }
