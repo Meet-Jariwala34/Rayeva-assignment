@@ -22,6 +22,7 @@ app.use('/ai',require('./routes/ai.route'));
 app.use('/order/api',require('./routes/order.route'));
 app.use('/customer/ai',require('./routes/chat.route'));
 app.use('/user',require('./routes/user.route'));
+app.use('/shop',require('./routes/shop.route'));
 app.use((err,req,res,next)=>{
   if(res.headersSent)return next(err);
   console.error('Request failed:',err.name);

@@ -4,34 +4,43 @@ import Home from './pages/home/Home'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
 import Demo from './pages/error/demo'
-import Login from './pages/login/Login'
+import Account from './pages/shop/Account'
 import LoginAdmin from './pages/login/LoginAdmin'
-import SignUp from './pages/login/SignUp'
+import {CartProvider} from './services/cart'
+import Shop from './pages/shop/Shop'
+import Cart from './pages/shop/Cart'
+import Orders from './pages/shop/Orders'
+import './shop.css'
 import NotFound from './pages/error/NotFound'
 const Admin=lazy(()=>import('./pages/admin/Admin'))
+const Commerce=lazy(()=>import('./pages/admin/Commerce'))
 const Customer=lazy(()=>import('./pages/customer/Customer'))
 import { ToastContainer } from 'react-toastify';
 
 
 export default function App() {
   const {pathname} = useLocation();
-  const workspace = ['/admin/dashboard','/user/chats'].includes(pathname);
+  const workspace = ['/admin/dashboard','/admin/commerce','/user/chats','/admin-login'].includes(pathname);
   return (
-    <div>
+    <CartProvider><div className={workspace?'':'shop-app'}>
       {!workspace && <Nav/>}
       <ToastContainer/>
       <Suspense fallback={<div role="status" className="p-8">Loading workspace…</div>}><Routes>
         <Route path='/' element={<Home/>}/>
         <Route path='/demo' element={<Demo/>}/>
-        <Route path='/login' element={<Login/>}/>
+        <Route path='/login' element={<Account/>}/>
         <Route path='/admin-login' element={<LoginAdmin/>}/>
-        <Route path='/signup' element={<SignUp/>}/>
+        <Route path='/signup' element={<Account signup/>}/>
+        <Route path='/shop' element={<Shop/>}/>
+        <Route path='/cart' element={<Cart/>}/>
+        <Route path='/orders' element={<Orders/>}/>
+        <Route path='/admin/commerce' element={<Commerce/>}/>
         <Route path='/admin/dashboard' element={<Admin/>}/>
         <Route path='/user/chats' element={<Customer/>}/>
         <Route path='/*' element={<NotFound/>}/>
       </Routes></Suspense>
       {!workspace && <Footer/>}
-    </div>
+    </div></CartProvider>
   )
 }
 

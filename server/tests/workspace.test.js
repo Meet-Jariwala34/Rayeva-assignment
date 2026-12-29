@@ -27,7 +27,7 @@ test('private routes reject missing token and socket denies guests',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,method] of [['/ai/generate','POST'],['/ai/insert','POST'],['/customer/ai/chats','POST'],['/customer/ai/history','GET'],['/user/fetchUser','GET'],['/order/api/addOrder','POST']]){
+ for(const [path,method] of [['/ai/generate','POST'],['/ai/insert','POST'],['/customer/ai/chats','POST'],['/customer/ai/history','GET'],['/user/fetchUser','GET'],['/order/api/addOrder','POST'],['/shop/checkout','POST'],['/shop/orders','GET'],['/shop/admin/products','GET'],['/shop/admin/orders','GET'],['/shop/admin/products/0123456789abcdef01234567','POST'],['/shop/admin/orders/RAY-123/status','POST']]){
   const response=await fetch(base+path,{method});assert.equal(response.status,401,path);
  }
  const token=jwt.sign({id:'123',role:'user'},process.env.JWT_KEY);

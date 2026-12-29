@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 //Schemas
 const productSchema = new mongoose.Schema({
     name: { type: String, trim: true, maxlength: 100 }, // additive for existing products
+    pricePaise: {type:Number,min:1,max:100000000,validate:Number.isSafeInteger},
+    published: {type:Boolean,default:false},
+    imageUrl: {type:String,default:"",maxlength:500},
     //The description that is given by the employee to the company
     description : {
         type : String,
@@ -25,6 +28,7 @@ const productSchema = new mongoose.Schema({
 });
 
 //Model
+productSchema.index({published:1,_id:-1});
 const Product = mongoose.model('Product', productSchema);
 
 module.exports = Product;

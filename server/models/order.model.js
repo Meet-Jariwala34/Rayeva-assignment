@@ -11,7 +11,9 @@ const orderSchema = {
     // Array of products in this specific order
     items: [{
         product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
-        quantity: { type: Number, default: 1 }
+        quantity: { type: Number, default: 1 },
+        name: String,
+        unitPricePaise: Number
     }],
     // The "Journey" of the package
     status: {
@@ -27,9 +29,13 @@ const orderSchema = {
     },
     trackingNumber: { type: String, default: "" },
     totalAmount: { type: Number, required: true },
+    totalAmountPaise: Number,
+    paymentMethod: {type:String,enum:["demo"],default:undefined},
     createdAt: { type: Date, default: Date.now }
 }
 
-const OrderModel = mongoose.model("order", orderSchema);
+const schema = new mongoose.Schema(orderSchema);
+schema.index({user:1,createdAt:-1});
+const OrderModel = mongoose.model("order", schema);
 
 module.exports = OrderModel;

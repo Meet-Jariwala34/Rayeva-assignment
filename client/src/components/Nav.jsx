@@ -1,26 +1,11 @@
-import React from 'react'
-import logo from '../assets/logo.ico'
-import {Link} from 'react-router-dom'
-
-export default function Nav() {
-  return (
-    <nav className='h-10 w-8/10 z-10 flex flex-row justify-between items-center mx-auto px-5 text-white '>
-
-      {/* Logo and Name */}
-      <Link to='/' className='flex h-full gap-2'><div className='flex h-full gap-2 p-1 '>
-          <div><img src={logo} alt="Logo" className='h-full cursor-pointer'/></div>
-          <div><h1 className='text-2xl font-bold cursor-pointer'>Rayeva</h1></div>
-        </div>
-      </Link>
-
-      {/* Side content of Navbar : Home, About, Contact */}
-      <div>
-        <ul className='flex flex-row gap-4'>
-          <Link to='/demo' ><li className='cursor-pointer'>Home</li></Link>
-          <Link to='/demo' ><li className='cursor-pointer'>About</li></Link>
-          <Link to='/demo' ><li className='cursor-pointer'>Contact</li></Link>
-        </ul>
-      </div>
-    </nav>
-  )
+import {Link,NavLink} from 'react-router-dom';
+import {Leaf,ShoppingBag,UserRound,Menu,X} from 'lucide-react';
+import {useState} from 'react';
+import {useCart} from '../services/cartContext';
+import '../shop.css';
+export default function Nav(){
+  const [open,setOpen]=useState(false);
+  const {count}=useCart();
+  const signed=Boolean(localStorage.getItem('userToken'));
+  return <header className="shop-nav"><Link className="shop-brand" to="/" onClick={()=>setOpen(false)}><span><Leaf size={21}/></span>Rayeva</Link><nav className={'shop-nav-links '+(open?'is-open':'')} aria-label="Main navigation">{[['/','Home'],['/shop','Shop'],['/orders','My orders'],['/user/chats','Support']].map(([to,label])=><NavLink end={to==='/'} key={to} to={to} onClick={()=>setOpen(false)}>{label}</NavLink>)}</nav><div className="shop-nav-actions"><Link className="shop-account" to={signed?'/orders':'/login'} aria-label={signed?'My account':'Sign in'}><UserRound size={20}/><span>{signed?'Account':'Sign in'}</span></Link><Link className="shop-cart-link" to="/cart" aria-label={'Cart, '+count+' items'}><ShoppingBag size={21}/><b>{count}</b></Link><button className="shop-menu" onClick={()=>setOpen(!open)} aria-expanded={open} aria-label="Toggle menu">{open?<X/>:<Menu/>}</button></div></header>;
 }
