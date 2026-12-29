@@ -57,3 +57,4 @@
 .conversation-product-info details p{margin:4px 0}
 @media(max-width:780px){.conversation-product{padding:9px 12px;gap:9px}.conversation-product .shop-product-photo{width:48px;height:48px}.conversation-product-info details{max-height:70px}}
 @media(max-height:480px){.conversation-product .shop-product-photo{width:36px;height:36px}.conversation-product-info details{max-height:45px}}
+@media(max-width:650px){.rv-topbar{flex-wrap:wrap;gap:8px;height:auto;min-height:58px}.rv-top-actions{flex-wrap:wrap;gap:6px}.rv-top-actions .rv-ghost{font-size:12px;padding:6px 8px}}

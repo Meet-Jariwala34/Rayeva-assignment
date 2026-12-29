@@ -16,6 +16,7 @@ import Orders from './pages/shop/Orders'
 import './shop.css'
 import NotFound from './pages/error/NotFound'
 const Admin=lazy(()=>import('./pages/admin/Admin'))
+const Analytics=lazy(()=>import('./pages/admin/Analytics'))
 const Commerce=lazy(()=>import('./pages/admin/Commerce'))
 const Customer=lazy(()=>import('./pages/customer/Customer'))
 import { ToastContainer } from 'react-toastify';
@@ -23,7 +24,7 @@ import { ToastContainer } from 'react-toastify';
 
 export default function App() {
   const {pathname,search} = useLocation();
-  const workspace = ['/admin/dashboard','/admin/commerce','/user/chats','/admin-login'].includes(pathname);
+  const workspace = ['/admin/dashboard','/admin/commerce','/admin/analytics','/user/chats','/admin-login'].includes(pathname);
   return (
     <CustomerAccountProvider><CartProvider><div className={workspace?'':'shop-app'}>
       {!workspace && <Nav/>}
@@ -39,6 +40,7 @@ export default function App() {
         <Route path='/cart' element={<Cart/>}/>
         <Route path='/account' element={<Profile/>}/>
         <Route path='/orders' element={<Orders/>}/>
+        <Route path='/admin/analytics' element={<Analytics/>}/>
         <Route path='/admin/commerce' element={<Commerce/>}/>
         <Route path='/admin/dashboard' element={<Admin/>}/>
         <Route path='/user/chats' element={<Customer/>}/>

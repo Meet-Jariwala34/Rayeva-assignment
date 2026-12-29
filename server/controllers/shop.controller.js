@@ -3,6 +3,8 @@ const Product=require('../models/product.model');
 const Order=require('../models/order.model');
 const {validId,listing,cartInput,quote,orderRef,stages,canAdvance,escapeRegex}=require('../services/shop');
 const {decodeImage,imagePath,internalImage}=require('../services/productImage');
+const {notifyCommerce}=require('../services/commerceEvents');
+const {rankRelated}=require('../services/recommendations');
 const fields='_id name description category subCategory seoTags filter pricePaise imageUrl published stock demoSku';
 const orderFields='orderId status trackingNumber items totalAmount totalAmountPaise createdAt paymentMethod';
 const fail=(res,status,message)=>res.status(status).json({success:false,message});
@@ -55,6 +57,7 @@ async function checkout(req,res,next){
    if(e.code===20||e.codeName==='IllegalOperation')return fail(res,503,'Checkout requires a MongoDB replica set. No order was placed.');
    throw e;
   }finally{await session.endSession();}
+  if(!reused)notifyCommerce(req);
   res.status(reused?200:201).json({success:true,order:result,reused});
  }catch(e){next(e);}
 }
@@ -71,17 +74,35 @@ async function updateProduct(req,res,next){
   if(internalImage.exec(data.imageUrl)[1]!==req.params.id)return fail(res,400,'Invalid product image.');
   filter.imageUrl=data.imageUrl;
  }
- try{const product=await Product.findOneAndUpdate(filter,{$set:data},{new:true,runValidators:true}).select(fields).lean();if(!product)return fail(res,409,'Product or stock changed. Refresh the catalog before saving.');res.json({success:true,product});}catch(e){next(e);}
+ try{const product=await Product.findOneAndUpdate(filter,{$set:data},{new:true,runValidators:true}).select(fields).lean();if(!product)return fail(res,409,'Product or stock changed. Refresh the catalog before saving.');notifyCommerce(req);res.json({success:true,product});}catch(e){next(e);}
 }
 async function adminOrders(req,res,next){try{const page=pageNumber(req.query.page);const filter=stages.includes(req.query.status)?{status:req.query.status}:{};const [orders,total]=await Promise.all([Order.find(filter).select(orderFields).sort({createdAt:-1}).skip((page-1)*20).limit(20).lean(),Order.countDocuments(filter)]);res.json({success:true,orders,total,page,perPage:20});}catch(e){next(e);}}
 async function advance(req,res,next){
  const {from,to,trackingNumber}=req.body||{};
  if(!canAdvance(from,to)||typeof req.params.id!=='string'||!/^RAY-[A-Z0-9]{1,24}$/i.test(req.params.id)||typeof trackingNumber!=='string'||trackingNumber.length>100)return fail(res,400,'Invalid order update.');
- try{const updates={status:to};if(trackingNumber.trim())updates.trackingNumber=trackingNumber.trim();const order=await Order.findOneAndUpdate({orderId:req.params.id,status:from},{$set:updates},{new:true,runValidators:true}).select(orderFields).lean();if(!order)return fail(res,409,'Order state changed. Refresh the list.');res.json({success:true,order});}catch(e){next(e);}
+ try{const updates={status:to};if(trackingNumber.trim())updates.trackingNumber=trackingNumber.trim();const order=await Order.findOneAndUpdate({orderId:req.params.id,status:from},{$set:updates},{new:true,runValidators:true}).select(orderFields).lean();if(!order)return fail(res,409,'Order state changed. Refresh the list.');notifyCommerce(req);res.json({success:true,order});}catch(e){next(e);}
 }
 async function detail(req,res,next){
  if(!validId(req.params.id))return fail(res,404,'Product not found.');
  try{const product=await Product.findOne({_id:req.params.id,published:true,pricePaise:{$gt:0}}).select(fields).lean();if(!product)return fail(res,404,'Product not found.');res.json({success:true,product});}catch(e){next(e);}
+}
+async function related(req,res,next){
+ if(!validId(req.params.id))return fail(res,404,'Product not found.');
+ try{
+  const source=await Product.findOne({_id:req.params.id,published:true,pricePaise:{$gt:0}}).select(fields).lean();
+  if(!source)return fail(res,404,'Product not found.');
+  const conditions=[];
+  if(source.category)conditions.push({category:source.category});
+  if(source.subCategory)conditions.push({subCategory:source.subCategory});
+  const tags=[...new Set([...(source.seoTags||[]),...(source.filter||[])])].filter(x=>typeof x==='string'&&x.length<=64).slice(0,20);
+  if(tags.length)conditions.push({seoTags:{$in:tags}},{filter:{$in:tags}});
+  const eligible={_id:{$ne:source._id},published:true,stock:{$gt:0},pricePaise:{$gt:0}};
+  // Keep candidate retrieval bounded; a recent sample also covers metadata case variants.
+  const query=filter=>Product.find(filter).select(fields).sort({_id:-1}).limit(30).maxTimeMS(5000).lean();
+  const [matches,recent]=await Promise.all([conditions.length?query({...eligible,$or:conditions}):[],query(eligible)]);
+  const candidates=[...new Map([...matches,...recent].map(p=>[String(p._id),p])).values()];
+  res.json({success:true,recommendations:rankRelated(source,candidates)});
+ }catch(e){next(e);}
 }
 async function productImage(req,res,next){
  if(!validId(req.params.id))return fail(res,404,'Image not found.');
@@ -94,6 +115,6 @@ async function productImage(req,res,next){
 }
 const {seedDemoProducts}=require('../services/demoCatalog');
 async function demoCatalog(req,res,next){
- try{await seedDemoProducts(Product);res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
+ try{await seedDemoProducts(Product);notifyCommerce(req);res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
 }
-module.exports={productImage,searchConditions,detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};
+module.exports={related,productImage,searchConditions,detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};

@@ -1,0 +1,36 @@
+.analytics-shell{display:grid;gap:20px}
+.analytics-heading,.analytics-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.analytics-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.analytics-select{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.analytics-select select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;color:inherit}
+.analytics-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.analytics-metric{display:grid;gap:12px;min-width:0}
+.analytics-metric>div{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.analytics-metric strong{font-size:clamp(20px,2.4vw,32px);line-height:1.1;letter-spacing:-.7px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.analytics-metric small,.analytics-section-head p,.analytics-section-head small,.analytics-footnote{color:var(--muted);font-size:12px}
+.analytics-primary,.analytics-secondary{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.analytics-primary .rv-card,.analytics-secondary .rv-card{min-width:0;display:flex;flex-direction:column;gap:18px}
+.analytics-section-head h2{font-size:18px;font-weight:700}
+.analytics-chart{display:flex;align-items:stretch;gap:12px;height:180px;overflow:auto}
+.analytics-axis{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--muted);white-space:nowrap}
+.analytics-bars{display:grid;align-items:end;gap:3px;flex:1;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),var(--line) 25%);min-width:140px}
+.analytics-bar-track{height:100%;display:flex;align-items:end}
+.analytics-bar-track>div{background:#3f9570;border-radius:3px 3px 0 0;width:100%;min-height:0}
+.analytics-chart-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:-8px}
+.analytics-data summary{font-size:13px;cursor:pointer;color:var(--muted)}
+.analytics-inventory-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.analytics-inventory-stats>div{background:var(--soft);border-radius:10px;padding:12px 8px;display:grid;gap:5px;text-align:center}
+.analytics-inventory-stats span{font-size:12px;color:var(--muted)}
+.analytics-inventory-stats strong{font-size:24px}
+.analytics-alerts{display:grid;gap:4px;max-height:270px;overflow:auto}
+.analytics-alert{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.analytics-alert svg{color:#c58a37;flex-shrink:0}.analytics-alert strong{flex:1;overflow-wrap:anywhere}.analytics-alert span{font-size:12px;font-weight:700;white-space:nowrap}
+.analytics-out{color:#d46b65}.analytics-low{color:#c58a37}
+.analytics-table-scroll{overflow-x:auto;max-height:250px}
+.analytics-shell table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.analytics-shell th,.analytics-shell td{padding:10px 7px;border-bottom:1px solid var(--line);text-align:right}.analytics-shell th:first-child,.analytics-shell td:first-child{text-align:left}.analytics-shell th{color:var(--muted);white-space:nowrap}
+.analytics-statuses{display:grid;gap:12px}.analytics-statuses>div{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px}
+.analytics-status-track{grid-column:1/-1;background:var(--soft);height:7px;border-radius:20px;overflow:hidden}.analytics-status-track i{display:block;height:100%;background:#3f9570;border-radius:20px}
+.analytics-empty{display:flex;align-items:center;gap:10px;padding:20px 0;color:var(--muted);font-size:13px}
+@media(max-width:850px){.analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-primary,.analytics-secondary{grid-template-columns:1fr}.analytics-heading{align-items:flex-start}}
+@media(max-width:400px){.analytics-metrics{gap:8px}.analytics-metric{padding:12px}.analytics-metric strong{font-size:19px}.analytics-select span{display:none}}
+@media(max-width:550px){.analytics-shell .analytics-tools{width:100%}.analytics-shell .analytics-heading{gap:14px}}

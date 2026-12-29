@@ -36,6 +36,9 @@ const orderSchema = {
 
 const schema = new mongoose.Schema(orderSchema);
 schema.index({user:1,createdAt:-1});
+schema.index({paymentMethod:1,createdAt:-1});
+schema.index({status:1,createdAt:-1});
+schema.index({createdAt:-1});
 const OrderModel = mongoose.model("order", schema);
 
 module.exports = OrderModel;
