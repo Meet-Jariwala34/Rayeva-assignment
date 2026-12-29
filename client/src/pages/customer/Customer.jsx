@@ -1,71 +1,48 @@
 import ThemeToggle from '../../components/ThemeToggle';
-import {customerToken,clearCustomer} from '../../services/customerSession';
+import {clearCustomer} from '../../services/customerSession';
+import {useCustomerSession} from '../../services/useCustomerAccount';
 import {useState,useEffect,useRef} from 'react';
-import {Link,useNavigate,useSearchParams} from 'react-router-dom';
-import {ArrowUp,Leaf,PackageSearch,MessageCircle,RefreshCw,Sparkles} from 'lucide-react';
+import {Link,Navigate,useNavigate,useSearchParams} from 'react-router-dom';
+import {ArrowUp,ArrowLeft,Leaf,PackageSearch,MessageCircle,RefreshCw,UserRound,Copy,Check,ChevronDown} from 'lucide-react';
 import gsap from 'gsap';
 import {api,auth,errorMessage} from '../../services/workspace';
 import '../../workspace.css';
 import {authReturn} from '../../services/commerce';
 
-const welcome={role:'bot',content:"Hi! I'm Rayeva's AI support assistant. I can help with your order status and product questions. How can I help?"};
+function MessageText({text}){
+ // React escapes all strings, no raw HTML from the AI.
+ return text.split('\n').map((line,i)=><div key={i} className="chat-line">{line.split(/(\*\*[^*]+\*\*)/g).map((part,j)=>part.startsWith('**')&&part.endsWith('**')?<strong key={j}>{part.slice(2,-2)}</strong>:part)}</div>);
+}
+function ChatMessage({m,latestRef}){
+ const [copied,setCopied]=useState(false);
+ async function copy(){try{await navigator.clipboard.writeText(m.content);setCopied(true);}catch{/* no clipboard permission */}}
+ return <div ref={latestRef} className={'conversation-message '+(m.role==='user'?'conversation-user':'conversation-assistant')}><span className="conversation-avatar">{m.role==='user'?<UserRound size={17}/>:<Leaf size={18}/>}</span><div className="conversation-message-body"><span className="conversation-name">{m.role==='user'?'You':m.role==='admin'?'Rayeva team':'Rayeva assistant'}</span><div className="conversation-bubble"><MessageText text={m.content}/></div>{m.role!=='user'&&<button className="conversation-copy" onClick={copy} aria-label={copied?'Message copied':'Copy response'}>{copied?<Check size={15}/>:<Copy size={15}/>} {copied?'Copied':'Copy'}</button>}</div></div>;
+}
+function Chat({token,account,product,order,returnPath}){
+ const navigate=useNavigate(),root=useRef(null),scroller=useRef(null),last=useRef(null),typing=useRef(null),sending=useRef(false),controller=useRef(null),textarea=useRef(null),nearBottom=useRef(true);
+ const [messages,setMessages]=useState([]),[draft,setDraft]=useState(order&&/^RAY-[A-Z0-9]{1,24}$/i.test(order)?'Track my order '+order:product?'':''),
+ [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[failed,setFailed]=useState(null),[reload,setReload]=useState(0),[showLatest,setShowLatest]=useState(false);
+ useEffect(()=>{const abort=new AbortController();api.get('/customer/ai/history',{...auth(token),signal:abort.signal}).then(r=>{if(!abort.signal.aborted){setMessages(r.data.messages||[]);setReady(true);setError('');}}).catch(e=>{if(abort.signal.aborted)return;if(e.response?.status===401){clearCustomer();navigate(authReturn(returnPath),{replace:true});}else setError(errorMessage(e));});return()=>{abort.abort();controller.current?.abort();};},[token,reload,navigate,returnPath]);
+ function scrollLatest(){if(scroller.current){scroller.current.scrollTop=scroller.current.scrollHeight;nearBottom.current=true;setShowLatest(false);}}
+ useEffect(()=>{if(nearBottom.current&&scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight;if(!last.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const tween=gsap.fromTo(last.current,{y:7,opacity:.75},{y:0,opacity:1,duration:.22});return()=>tween.kill();},[messages.length,busy]);
+ useEffect(()=>{if(!busy||!typing.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const ctx=gsap.context(()=>gsap.to('.rv-dot',{y:-4,opacity:.4,repeat:-1,yoyo:true,stagger:.13,duration:.35,ease:'sine.inOut'}),typing);return()=>ctx.revert();},[busy]);
+ async function send(value,retry=false){
+  const message=(retry?value.message:value).trim();if(!ready||!message||sending.current||message.length>1000)return;
+  const requestId=retry?value.requestId:crypto.randomUUID();
+  sending.current=true;nearBottom.current=true;setBusy(true);setError('');setFailed(null);setDraft('');
+  if(!retry)setMessages(prev=>[...prev,{role:'user',content:message}]);
+  const abort=new AbortController();controller.current=abort;
+  try{const r=await api.post('/customer/ai/chats',{message,requestId,productId:product||undefined},{...auth(token),signal:abort.signal});if(!abort.signal.aborted)setMessages(prev=>[...prev,{role:'bot',content:r.data.reply}]);}
+  catch(e){if(!abort.signal.aborted){if(e.response?.status===401){clearCustomer();navigate(authReturn(returnPath),{replace:true});}else{setError(errorMessage(e));setFailed({message,requestId});}}}
+  finally{sending.current=false;setBusy(false);}
+ }
+ const actions=product?[['Product details','Tell me about this product.'],['Check availability','Availability'],['Check price','Price']]:[['Track an order',order?'Track my order '+order:'Track my order'],['Product help','I have a question about a product.']];
+ return <div ref={root} className="rv-workspace conversation-app"><header className="conversation-top"><Link to="/shop" className="conversation-back"><ArrowLeft size={20}/><span>Shop</span></Link><Link to="/" className="conversation-brand"><Leaf size={23}/> Rayeva</Link><div className="conversation-top-actions"><ThemeToggle/><Link className="rv-ghost" to="/account" aria-label="My account"><UserRound size={18}/><span>Account</span></Link></div></header><main className="conversation-layout"><aside className="conversation-sidebar"><div className="conversation-side-logo"><Leaf size={25}/></div><h1>Customer support</h1><p>Get help with your products and orders.</p><Link to="/orders"><PackageSearch size={19}/> My orders</Link><Link to="/shop"><MessageCircle size={19}/> Browse products</Link><div className="conversation-side-bottom"><p>Signed in as</p><strong>{account.name}</strong><small>Never share passwords or payment details in chat.</small></div></aside><section className="conversation-panel" aria-label="AI customer support"><header className="conversation-header"><span className="conversation-agent"><Leaf size={24}/></span><div><h2>Rayeva assistant</h2><p><i className={ready?'conversation-online':''}/>{ready?'AI support · Ready':error?'Connection unavailable':'Connecting…'}</p></div><Link className="conversation-order-link" to="/orders"><PackageSearch size={19}/><span>Orders</span></Link></header><div className="conversation-scroll" ref={scroller} role="log" aria-label="Conversation" aria-live="polite" onScroll={()=>{const e=scroller.current;if(!e)return;nearBottom.current=e.scrollHeight-e.scrollTop-e.clientHeight<100;setShowLatest(!nearBottom.current);}}>{!messages.length&&<div className="conversation-welcome"><span className="conversation-welcome-icon"><Leaf size={32}/></span><h2>Hi {account.name?.split(' ')[0]||'there'}, how can we help?</h2><p>{product?'Ask about this product, its price or availability.':order?'I can check the current status of your order.':'Ask about a product or get help tracking an order.'}</p><div className="conversation-suggestions">{actions.map(([label,query])=><button disabled={!ready||busy} key={label} onClick={()=>send(query)}>{label}<ArrowUp size={15}/></button>)}</div></div>}{messages.map((m,i)=><ChatMessage m={m} key={i} latestRef={i===messages.length-1?last:null}/>)}{busy&&<div ref={typing} className="conversation-message"><span className="conversation-avatar"><Leaf size={18}/></span><div className="conversation-message-body"><span className="conversation-name">Rayeva assistant</span><div className="conversation-bubble rv-typing" role="status"><i className="rv-dot"/><i className="rv-dot"/><i className="rv-dot"/><span>Preparing a reply</span></div></div></div>}</div>{showLatest&&<button className="conversation-latest" onClick={scrollLatest}><ChevronDown size={16}/> Latest message</button>}{error&&<div className="conversation-error" role="alert"><span>{error}</span><button disabled={busy} onClick={()=>failed?send(failed,true):setReload(v=>v+1)}><RefreshCw size={15}/> Retry</button></div>}<div className="conversation-bottom">{messages.length>0&&<div className="conversation-quick">{actions.map(([label,query])=><button disabled={!ready||busy||Boolean(failed)} key={label} onClick={()=>send(query)}>{label}</button>)}</div>}<form className="conversation-composer" onSubmit={e=>{e.preventDefault();send(draft);}}><textarea ref={textarea} rows={1} aria-label="Your message" placeholder="Type your message…" maxLength={1000} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}} disabled={!ready||busy||Boolean(failed)}/><button className="conversation-send" disabled={!ready||busy||!draft.trim()||Boolean(failed)} aria-label="Send message"><ArrowUp size={22}/></button></form><p className="conversation-note">AI-generated responses may be imperfect. Order information is checked against your account.</p></div></section></main></div>;
+}
 export default function Customer(){
-  const navigate=useNavigate(),root=useRef(null), scroller=useRef(null), last=useRef(null), typing=useRef(null), sending=useRef(false), controller=useRef(null);
-  const token=customerToken();
-  const [params]=useSearchParams();
-  const order=params.get('order'),product=params.get('product');
-  const returnPath='/user/chats'+(order?'?order='+encodeURIComponent(order):product?'?product='+encodeURIComponent(product):'');
-  const [messages,setMessages]=useState([welcome]),[draft,setDraft]=useState(order&&/^RAY-[A-Z0-9]{1,24}$/i.test(order)?'Track my order '+order:product?'I have a question about this product.':''),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[failed,setFailed]=useState(null);
-  useEffect(()=>{
-    if(!token){navigate(authReturn(returnPath),{replace:true});return;}
-    const abort=new AbortController();
-    api.get('/customer/ai/history',{...auth(token),signal:abort.signal}).then(r=>{setMessages([welcome,...r.data.messages]);setReady(true);}).catch(e=>{if(abort.signal.aborted)return;if(e.response?.status===401){clearCustomer();navigate(authReturn(returnPath),{replace:true});}else setError(errorMessage(e));});
-    return()=>{abort.abort();controller.current?.abort();};
-  },[token,navigate,returnPath]);
-  useEffect(()=>{
-    if(!ready||!root.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const ctx=gsap.context(()=>gsap.from('.rv-enter',{opacity:0,y:12,duration:.4,stagger:.08,ease:'power2.out'}),root);
-    return()=>ctx.revert();
-  },[ready]);
-  useEffect(()=>{
-    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(scroller.current)scroller.current.scrollTo({top:scroller.current.scrollHeight,behavior:reduced?'instant':'smooth'});
-    if(!last.current||reduced)return;
-    const tween=gsap.fromTo(last.current,{y:10,opacity:.5},{y:0,opacity:1,duration:.28,ease:'power2.out'});
-    return()=>tween.kill();
-  },[messages.length]);
-  useEffect(()=>{
-    if(!busy||!typing.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const ctx=gsap.context(()=>gsap.to('.rv-dot',{y:-5,opacity:.4,repeat:-1,yoyo:true,stagger:.12,duration:.35,ease:'sine.inOut'}),typing);
-    scroller.current?.scrollTo({top:scroller.current.scrollHeight,behavior:'smooth'});
-    return()=>ctx.revert();
-  },[busy]);
-  async function send(value,retry=false){
-    const message=(retry?value.message:value).trim();if(!ready||!message||sending.current||message.length>1000)return;
-    const requestId=retry?value.requestId:crypto.randomUUID();
-    sending.current=true;setBusy(true);setError('');setFailed(null);setDraft('');
-    if(!retry)setMessages(prev=>[...prev,{role:'user',content:message}]);
-    controller.current=new AbortController();
-    try{
-      const r=await api.post('/customer/ai/chats',{message,requestId,productId:product||undefined},{...auth(token),signal:controller.current.signal});
-      setMessages(prev=>[...prev,{role:'bot',content:r.data.reply}]);
-    }catch(e){if(!controller.current.signal.aborted){if(e.response?.status===401){clearCustomer();navigate(authReturn(returnPath),{replace:true});}else{setError(errorMessage(e));setFailed({message,requestId});}}}
-    finally{sending.current=false;setBusy(false);}
-  }
-  function logout(){clearCustomer();navigate('/login');}
-  return <div ref={root} className="rv-workspace rv-customer">
-    <header className="rv-topbar"><Link className="rv-brand" to="/"><span className="rv-logo"><Leaf size={22}/></span>Rayeva</Link><div className="rv-top-actions"><ThemeToggle/><Link className="rv-ghost" to="/orders">My orders</Link><Link className="rv-ghost" to="/shop">Shop</Link><button className="rv-ghost" onClick={logout}>Sign out</button></div></header>
-    <main className="rv-support-shell">
-      <aside className="rv-support-aside rv-enter"><span className="rv-feature-icon"><Sparkles size={22}/></span><p className="rv-kicker">CUSTOMER SUPPORT</p><h1>How can we help?</h1><p>Find an order, ask a product question or get help with your shopping experience.</p><div className="rv-aside-links"><button disabled={!ready||busy||Boolean(failed)} onClick={()=>send('I want to track my order.')}><PackageSearch size={20}/><span><strong>Track an order</strong><small>Check status and tracking</small></span></button><button disabled={!ready||busy||Boolean(failed)} onClick={()=>send('I have a question about a product.')}><MessageCircle size={20}/><span><strong>Product questions</strong><small>Ask about your purchase</small></span></button></div><div className="rv-privacy"><Leaf size={17}/><p>Only order details associated with your signed-in account can be displayed. Never share passwords or payment details.</p></div></aside>
-      <section className="rv-card rv-chat rv-enter"><div className="rv-chat-head"><span className="rv-logo"><Leaf size={21}/></span><div><h2>Rayeva AI assistant</h2><small>AI-powered support</small></div><span className={'rv-status '+(ready?'rv-online':'')}><i/>{ready?'Ready':'Connecting'}</span></div>
-        <div className="rv-chat-messages" ref={scroller} role="log" aria-live="polite">
-          {messages.map((m,i)=><div ref={i===messages.length-1?last:null} key={i} className={'rv-message '+(m.role==='user'?'rv-message-user':'')}><div className="rv-message-label">{m.role==='user'?'You':'Rayeva AI'}</div><div className="rv-bubble">{m.content}</div></div>)}
-          {busy&&<div className="rv-message" ref={typing}><div className="rv-message-label">Rayeva AI is thinking</div><div className="rv-bubble rv-typing" aria-label="Waiting for AI response"><i className="rv-dot"/><i className="rv-dot"/><i className="rv-dot"/></div></div>}
-        </div>
-        {error&&<div className="rv-chat-error" role="alert">{error}{failed?<button onClick={()=>send(failed,true)} disabled={busy}><RefreshCw size={15}/> Retry</button>:!ready&&<button onClick={()=>window.location.reload()}>Reload</button>}</div>}
-        <form className="rv-composer" onSubmit={e=>{e.preventDefault();send(draft);}}><textarea rows={2} aria-label="Your message" placeholder="Write a message…" maxLength={1000} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(draft);}}} disabled={!ready||busy||Boolean(failed)}/><button className="rv-send" disabled={!ready||busy||!draft.trim()||Boolean(failed)} aria-label="Send message"><ArrowUp size={23}/></button></form>
-        <p className="rv-chat-foot">AI responses can be imperfect. Order information comes from your account.</p>
-      </section>
-    </main>
-  </div>;
+ const {token,account,status,refresh}=useCustomerSession(),[params]=useSearchParams();
+ const order=params.get('order'),product=params.get('product'),returnPath='/user/chats'+(order?'?order='+encodeURIComponent(order):product?'?product='+encodeURIComponent(product):'');
+ if(status==='guest')return <Navigate replace to={authReturn(returnPath)}/>;
+ if(status!=='verified')return <main className="rv-workspace rv-center"><div className="rv-card" role="status">{status==='checking'?'Verifying your session…':<>Unable to verify your account.<button className="rv-primary" onClick={refresh}>Retry</button></>}</div></main>;
+ return <Chat key={token+returnPath} token={token} account={account} order={order} product={product} returnPath={returnPath}/>;
 }

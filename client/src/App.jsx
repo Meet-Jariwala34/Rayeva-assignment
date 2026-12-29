@@ -6,6 +6,8 @@ import Footer from './components/Footer'
 import Demo from './pages/error/demo'
 import Account from './pages/shop/Account'
 import LoginAdmin from './pages/login/LoginAdmin'
+import {CustomerAccountProvider} from './services/CustomerAccountProvider'
+import Profile from './pages/shop/Profile'
 import {CartProvider} from './services/cart'
 import ProductDetail from './pages/shop/ProductDetail'
 import Shop from './pages/shop/Shop'
@@ -20,10 +22,10 @@ import { ToastContainer } from 'react-toastify';
 
 
 export default function App() {
-  const {pathname} = useLocation();
+  const {pathname,search} = useLocation();
   const workspace = ['/admin/dashboard','/admin/commerce','/user/chats','/admin-login'].includes(pathname);
   return (
-    <CartProvider><div className={workspace?'':'shop-app'}>
+    <CustomerAccountProvider><CartProvider><div className={workspace?'':'shop-app'}>
       {!workspace && <Nav/>}
       <ToastContainer/>
       <Suspense fallback={<div role="status" className="p-8">Loading workspace…</div>}><Routes>
@@ -32,9 +34,10 @@ export default function App() {
         <Route path='/login' element={<Account key="login"/>}/>
         <Route path='/admin-login' element={<LoginAdmin/>}/>
         <Route path='/signup' element={<Account key="signup" signup/>}/>
-        <Route path='/shop' element={<Shop/>}/>
+        <Route path='/shop' element={<Shop key={search}/>}/>
         <Route path='/shop/:id' element={<ProductDetail/>}/>
         <Route path='/cart' element={<Cart/>}/>
+        <Route path='/account' element={<Profile/>}/>
         <Route path='/orders' element={<Orders/>}/>
         <Route path='/admin/commerce' element={<Commerce/>}/>
         <Route path='/admin/dashboard' element={<Admin/>}/>
@@ -42,7 +45,7 @@ export default function App() {
         <Route path='/*' element={<NotFound/>}/>
       </Routes></Suspense>
       {!workspace && <Footer/>}
-    </div></CartProvider>
+    </div></CartProvider></CustomerAccountProvider>
   )
 }
 

@@ -1,0 +1,22 @@
+import {useEffect,useState} from 'react';
+import {Link,Navigate,useNavigate} from 'react-router-dom';
+import {UserRound,Package,MessageCircle,LogOut,ShieldCheck,Settings,ArrowRight} from 'lucide-react';
+import {useCustomerSession} from '../../services/useCustomerAccount';
+import {clearCustomer,customerToken} from '../../services/customerSession';
+import {api,auth,errorMessage} from '../../services/workspace';
+import {authReturn} from '../../services/commerce';
+import ThemeToggle from '../../components/ThemeToggle';
+export default function Profile(){
+ const {account,status,token,refresh,updateName}=useCustomerSession(),navigate=useNavigate();
+ const [data,setData]=useState(null),[name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reload,setReload]=useState(0);
+ const accountId=account?.id;
+ useEffect(()=>{if(!accountId||!token)return;const c=new AbortController();api.get('/user/profile',{...auth(token),signal:c.signal}).then(r=>{if(!c.signal.aborted){setData({token,user:r.data.user});setName(r.data.user.name);setError('');}}).catch(e=>{if(c.signal.aborted)return;if(e.response?.status===401)clearCustomer();else setError(errorMessage(e));});return()=>c.abort();},[accountId,token,reload]); // account name changes should not overwrite the form
+ async function save(e){e.preventDefault();if(busy||!account||token!==customerToken())return;setBusy(true);setError('');setNotice('');
+ try{const r=await api.post('/user/profile',{name:name.trim()},auth(token));if(token!==customerToken())return;setData({token,user:r.data.user});setName(r.data.user.name);updateName(r.data.user);setNotice('Profile saved.');}
+ catch(e){if(e.response?.status===401)clearCustomer();else setError(errorMessage(e));}finally{setBusy(false);}}
+ if(status==='guest')return <Navigate replace to={authReturn('/account')}/>;
+ if(status==='checking')return <main className="shop-page"><div className="shop-panel" role="status">Verifying your account…</div></main>;
+ if(status==='error')return <main className="shop-page"><div className="shop-error" role="alert">Unable to verify your session. <button className="shop-secondary" onClick={refresh}>Retry</button></div></main>;
+ const user=data?.token===token?data.user:null;
+ return <main className="shop-page"><h1>My account</h1><p className="shop-subtitle">Manage your profile and shopping activity.</p><div className="profile-layout"><aside className="shop-panel profile-side"><div className="profile-avatar"><UserRound size={30}/></div><h2>{account.name}</h2><p className="shop-subtitle">Customer account</p><Link className="profile-link" to="/account"><Settings size={19}/> Profile settings</Link><Link className="profile-link" to="/orders"><Package size={19}/> My orders <ArrowRight size={16}/></Link><Link className="profile-link" to="/user/chats"><MessageCircle size={19}/> Customer support <ArrowRight size={16}/></Link><button className="profile-link" onClick={()=>{clearCustomer();navigate('/login',{replace:true});}}><LogOut size={19}/> Sign out</button></aside><section className="profile-content"><div className="shop-panel"><h2>Personal information</h2><p className="shop-subtitle">Update your display name. Your login email stays unchanged.</p>{error&&<div role="alert" className="shop-error">{error} {!user&&<button className="shop-secondary" onClick={()=>setReload(v=>v+1)}>Retry</button>}</div>}{notice&&<div className="shop-notice" role="status">{notice}</div>}{user?<form className="shop-form" onSubmit={save}><label>Full name<input className="shop-field" required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>Email address<input className="shop-field" readOnly value={user.email}/></label><button className="shop-primary" disabled={busy||!name.trim()||name.trim()===user.name}>{busy?'Saving…':'Save changes'}</button></form>:!error&&<p role="status">Loading profile…</p>}</div><div className="shop-panel profile-setting"><div><h2>Appearance</h2><p className="shop-subtitle">Switch between light and dark mode for this browser.</p></div><ThemeToggle/></div><div className="shop-panel profile-setting"><div><h2><ShieldCheck size={19}/> Account access</h2><p className="shop-subtitle">Use another account or end this session.</p></div><Link className="shop-secondary" to="/login?next=%2Faccount">Switch account</Link></div></section></div></main>;
+}

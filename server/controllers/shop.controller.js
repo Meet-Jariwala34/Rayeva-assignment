@@ -5,12 +5,13 @@ const {validId,listing,cartInput,quote,orderRef,stages,canAdvance,escapeRegex}=r
 const fields='_id name description category subCategory seoTags filter pricePaise imageUrl published stock demoSku';
 const orderFields='orderId status trackingNumber items totalAmount totalAmountPaise createdAt paymentMethod';
 const fail=(res,status,message)=>res.status(status).json({success:false,message});
+function searchConditions(value){if(typeof value!=='string'||!value.trim())return [];return value.trim().slice(0,80).split(/\s+/).slice(0,6).filter(Boolean).map(word=>{const q=new RegExp(escapeRegex(word),'i');return {$or:[{name:q},{description:q},{category:q},{subCategory:q},{seoTags:q},{filter:q}]};});}
 function pageNumber(value){const n=Number(value);return Number.isInteger(n)&&n>0?Math.min(n,1000):1;}
 async function catalog(req,res,next){
  try{
   const page=pageNumber(req.query.page),perPage=12;
   const filter={published:true,pricePaise:{$gt:0},name:{$type:'string',$ne:''}};
-  if(typeof req.query.q==='string'&&req.query.q.trim()){const q=new RegExp(escapeRegex(req.query.q.trim().slice(0,80)),'i');filter.$or=[{name:q},{description:q},{category:q},{subCategory:q},{seoTags:q},{filter:q}];}
+  const conditions=searchConditions(req.query.q);if(conditions.length)filter.$and=conditions;
   if(typeof req.query.category==='string'&&req.query.category.trim())filter.category=req.query.category.trim().slice(0,80);
   const [products,total,categories]=await Promise.all([Product.find(filter).select(fields).sort({_id:-1}).skip((page-1)*perPage).limit(perPage).lean(),Product.countDocuments(filter),Product.distinct('category',{published:true,pricePaise:{$gt:0},name:{$type:'string',$ne:''}})]);
   res.json({success:true,products,total,page,perPage,categories:categories.filter(v=>typeof v==='string').slice(0,100)});
@@ -77,4 +78,4 @@ const {seedDemoProducts}=require('../services/demoCatalog');
 async function demoCatalog(req,res,next){
  try{await seedDemoProducts(Product);res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
 }
-module.exports={detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};
+module.exports={searchConditions,detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};

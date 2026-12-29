@@ -27,7 +27,7 @@ test('private routes reject missing token and socket denies guests',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
  const base='http://127.0.0.1:'+server.address().port;
- for(const [path,method] of [['/ai/generate','POST'],['/ai/insert','POST'],['/customer/ai/chats','POST'],['/customer/ai/history','GET'],['/user/fetchUser','GET'],['/order/api/addOrder','POST'],['/shop/checkout','POST'],['/shop/orders','GET'],['/shop/admin/products','GET'],['/shop/admin/orders','GET'],['/shop/admin/products/0123456789abcdef01234567','POST'],['/shop/admin/orders/RAY-123/status','POST']]){
+ for(const [path,method] of [['/ai/generate','POST'],['/ai/insert','POST'],['/customer/ai/chats','POST'],['/customer/ai/history','GET'],['/user/fetchUser','GET'],['/user/profile','GET'],['/user/profile','POST'],['/order/api/addOrder','POST'],['/shop/checkout','POST'],['/shop/orders','GET'],['/shop/admin/products','GET'],['/shop/admin/orders','GET'],['/shop/admin/products/0123456789abcdef01234567','POST'],['/shop/admin/orders/RAY-123/status','POST']]){
   const response=await fetch(base+path,{method});assert.equal(response.status,401,path);
  }
  const token=jwt.sign({id:'123',role:'user'},process.env.JWT_KEY);
@@ -42,8 +42,8 @@ test('chat binds order lookup to signed-in user, never leaks another customer, a
  const ai=require('../services/ai'), User=require('../models/user.model'), Order=require('../models/order.model');
  const oldAi=ai.generateJson,oldFind=User.findById,oldOrder=Order.findOne,oldUpdate=User.findByIdAndUpdate;
  const path=require.resolve('../controllers/chat.controllers');delete require.cache[path];
- let filter,update,emission;
- ai.generateJson=async()=>({response:'Unknown status',mood:-1,orderLookup:true});
+ let filter,update,emission,aiCalls=0;
+ ai.generateJson=async()=>{aiCalls++;return {response:'Unknown status',mood:-1,orderLookup:true};};
  User.findById=()=>({select:()=>({lean:async()=>({lastConversation:[]})})});
  Order.findOne=q=>{filter=q;return {select:()=>({lean:async()=>null})};};
  User.findByIdAndUpdate=(id,data)=>{update=data;return {select:()=>({lean:async()=>({_id:id,name:'Fixture',mood:-1,lastConversation:[]})})};};
@@ -51,6 +51,7 @@ test('chat binds order lookup to signed-in user, never leaks another customer, a
   const {conversation}=require(path);let output;
   await conversation({auth:{id:'customer-a'},body:{message:'Track RAY-10234',requestId:'test-message-123456789'},app:{get:()=>({to:room=>({emit:(event,data)=>{emission={room,event,data};}})})}},{json:d=>{output=d;},status(){return this;}},e=>{throw e;});
   assert.deepEqual(filter,{orderId:'RAY-10234',user:'customer-a'});
+  assert.equal(aiCalls,0,'Direct order tracking should not wait for Gemini');
   assert.match(output.reply,/could not find/);
   assert.equal(update.$push.lastConversation.$each[1].requestId,'test-message-123456789');
   assert.equal(emission.room,'admin-room');assert.equal(emission.data.password,undefined);
