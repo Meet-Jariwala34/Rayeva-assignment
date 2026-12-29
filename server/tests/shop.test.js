@@ -32,7 +32,7 @@ test('order IDs are stable per user and request, status only advances one stage'
 test('checkout validates ownership, prevents concurrent last-unit purchase, rolls back partial orders and is idempotent',async()=>{
  const mongoose=require('mongoose'),Product=require('../models/product.model'),Order=require('../models/order.model'),c=require('../controllers/shop.controller');
  const saved={startSession:mongoose.startSession,find:Product.find,updateOne:Product.updateOne,findOne:Order.findOne,create:Order.create,findById:Order.findById};
- let stock=1,orders=[],tail=Promise.resolve(),writes=0,failCreate=false;
+ let stock=1,orders=[],tail=Promise.resolve(),writes=0,failCreate=false,events=0;
  const chain=get=>({select(){return this;},session(){return this;},lean:async()=>get()});
  mongoose.startSession=async()=>({async withTransaction(fn){const prev=tail;let release;tail=new Promise(r=>release=r);await prev;const snapshot={stock,orders:[...orders]};try{await fn();}catch(e){stock=snapshot.stock;orders=snapshot.orders;throw e;}finally{release();}},async endSession(){}});
  Product.find=()=>chain(()=>[{_id:id,name:'Brush',published:true,pricePaise:19999,stock}]);
@@ -40,11 +40,11 @@ test('checkout validates ownership, prevents concurrent last-unit purchase, roll
  Order.findOne=q=>chain(()=>orders.find(o=>o.user===q.user&&o.orderId===q.orderId));
  Order.create=async ([p],{session})=>{assert.ok(session);if(failCreate)throw Error('fixture failed');const created={...p,_id:'fixture-'+orders.length};orders.push(created);return [created];};
  Order.findById=id=>chain(()=>orders.find(o=>o._id===id));
- const call=async (user,expected=19999)=>{let result,status=200;const res={status(n){status=n;return this;},json(v){result=v;return this;}};await c.checkout({auth:{id:user},body:{user:'attacker',requestId:'test-identifier-0001',expectedTotalPaise:expected,items:[{product:id,quantity:1}]}},res,e=>{throw e;});return {status,result};};
+ const call=async (user,expected=19999)=>{let result,status=200;const res={status(n){status=n;return this;},json(v){result=v;return this;}};await c.checkout({app:{get:()=>({to:()=>({emit:()=>{events++;}})})},auth:{id:user},body:{user:'attacker',requestId:'test-identifier-0001',expectedTotalPaise:expected,items:[{product:id,quantity:1}]}},res,e=>{throw e;});return {status,result};};
  try{
   assert.equal((await call('owner',1)).status,409);assert.equal(stock,1);assert.equal(orders.length,0);
   failCreate=true;await assert.rejects(call('owner'),/fixture failed/);assert.equal(stock,1);assert.equal(orders.length,0);failCreate=false;
-  const [a,b]=await Promise.all([call('owner'),call('other')]);assert.deepEqual([a.status,b.status].sort(),[201,409]);assert.equal(stock,0);assert.equal(orders.length,1);assert.ok(['owner','other'].includes(orders[0].user));assert.equal(orders[0].totalAmountPaise,19999);assert.equal(orders[0].paymentMethod,'demo');
-  const before=writes,retry=await call(orders[0].user);assert.equal(retry.result.reused,true);assert.equal(writes,before);assert.equal(stock,0);
+  const [a,b]=await Promise.all([call('owner'),call('other')]);assert.deepEqual([a.status,b.status].sort(),[201,409]);assert.equal(stock,0);assert.equal(orders.length,1);assert.equal(events,1);assert.ok(['owner','other'].includes(orders[0].user));assert.equal(orders[0].totalAmountPaise,19999);assert.equal(orders[0].paymentMethod,'demo');
+  const before=writes,retry=await call(orders[0].user);assert.equal(retry.result.reused,true);assert.equal(writes,before);assert.equal(stock,0);assert.equal(events,1);
  }finally{mongoose.startSession=saved.startSession;Product.find=saved.find;Product.updateOne=saved.updateOne;Order.findOne=saved.findOne;Order.create=saved.create;Order.findById=saved.findById;}
 });

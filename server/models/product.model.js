@@ -32,6 +32,11 @@ const productSchema = new mongoose.Schema({
 
 //Model
 productSchema.index({published:1,_id:-1});
+productSchema.index({published:1,category:1,_id:-1});
+productSchema.index({published:1,subCategory:1});
+productSchema.index({published:1,stock:1});
+productSchema.index({published:1,seoTags:1});
+productSchema.index({published:1,filter:1});
 const Product = mongoose.model('Product', productSchema);
 
 module.exports = Product;
