@@ -20,13 +20,18 @@ const conversation = async (req,res,next) => {
     const history = [...sanitizeHistory(user.lastConversation),{role:'user',content:message}];
     const directOrder=orderIdFrom([{role:'user',content:message}]);
     const productId=req.body?.productId;
-    const product=validId(productId)?await Product.findOne({_id:productId,published:true}).select('name description category subCategory filter pricePaise stock').lean():null;
+    const product=validId(productId)?await Product.findOne({_id:productId,published:true,pricePaise:{$gt:0}}).select('name description category subCategory seoTags filter pricePaise stock').lean():null;
+    if(productId!==undefined&&!product)return res.status(404).json({success:false,message:'This product is no longer available. Return to the shop to select another product.'});
     let result,reply='';
     const explicitTracking=/^(?:please\s+)?(?:track(?: my| an| the)? order|where is my order|check(?: my)? order status|order status)[.!?\s]*$/i.test(message);
     const stockQuestion=product&&/^(?:is (?:this|it) (?:in stock|available)|(?:how many|what stock) (?:are )?(?:left|available)|(?:check )?stock|availability)[.!?\s]*$/i.test(message);
     const priceQuestion=product&&/^(?:what(?:'s| is) (?:the )?price(?: of this product)?|how much(?: is it)?|price)[.!?\s]*$/i.test(message);
+    const detailsQuestion=product&&/^(?:tell me about (?:this|the) product|(?:show me )?product details|what is this product)[.!?\s]*$/i.test(message);
     if(directOrder||explicitTracking){
       result={mood:0,orderLookup:true,response:''};
+    }else if(detailsQuestion){
+      const price=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(product.pricePaise/100);
+      result={mood:0,orderLookup:false,response:[product.name,product.description, 'Price: '+price,product.stock>0?'Available: '+product.stock:'Currently sold out',product.category?'Category: '+product.category:''].filter(Boolean).join('\n')};
     }else if(stockQuestion){
       result={mood:0,orderLookup:false,response:product.stock>0?product.name+' currently has '+product.stock+' available. Availability is confirmed at checkout.':product.name+' is currently sold out.'};
     }else if(priceQuestion){

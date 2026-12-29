@@ -36,3 +36,24 @@
 [data-rayeva-theme="dark"] .conversation-app{--surface:#1d2b23;--chat:#141f19;--bubble:#23362b;--my-bubble:#31583f;--my-ink:#e6f2e7;--chat-accent:#9aceaa}[data-rayeva-theme="dark"] .conversation-error{background:#442c29;color:#ffd4ca}
 @media(max-width:780px){.conversation-layout{grid-template-columns:1fr;padding:0;height:calc(100dvh - 56px);gap:0}.conversation-sidebar{display:none}.conversation-panel{border:0;border-radius:0}.conversation-top{height:56px;padding:0 12px}.conversation-top-actions{gap:6px}.conversation-top-actions .rv-ghost{padding:7px}.conversation-top-actions .rv-ghost span,.conversation-back span{display:none}.conversation-header{padding:11px 12px}.conversation-agent{width:38px;height:38px}.conversation-scroll{padding:15px 12px;gap:15px}.conversation-message{max-width:94%;gap:7px}.conversation-avatar{width:27px;height:27px}.conversation-bubble{padding:10px 12px;font-size:14px}.conversation-bottom{padding:7px 10px max(8px,env(safe-area-inset-bottom))}.conversation-quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.conversation-quick button{white-space:nowrap;flex-shrink:0}.conversation-order-link{padding:8px}.conversation-note{font-size:10px}.conversation-latest{bottom:120px;right:12px}}
 @media(max-height:480px) and (max-width:780px){.conversation-note{display:none}.conversation-quick{display:none}.conversation-header{padding:7px}.conversation-scroll{padding:8px}}
+
+.rv-image-editor{display:grid;grid-template-columns:100px minmax(0,1fr);gap:14px;align-items:center}
+.rv-image-editor .shop-product-photo{width:100px;height:100px;aspect-ratio:1;border-radius:12px;overflow:hidden}
+.rv-image-editor .shop-product-photo img{height:100%;width:100%;object-fit:cover}
+.rv-image-editor small{display:block;line-height:1.45;margin-top:8px}
+.rv-image-upload{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;position:relative;cursor:pointer;border:1px dashed currentColor;padding:10px;border-radius:9px}
+.rv-image-upload input{position:absolute!important;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.rv-image-upload:focus-within{outline:2px solid currentColor;outline-offset:3px}
+.rv-image-saved{font-weight:600;color:#398967}
+@media(max-width:400px){.rv-image-editor{grid-template-columns:80px minmax(0,1fr)}.rv-image-editor .shop-product-photo{width:80px;height:80px}}
+.conversation-product{display:flex;align-items:flex-start;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--soft);flex-shrink:0;min-width:0}
+.conversation-product .shop-product-photo{width:64px;height:64px;aspect-ratio:1;flex-shrink:0;border-radius:9px;overflow:hidden}
+.conversation-product .shop-product-photo img{width:100%;height:100%;object-fit:cover}
+.conversation-product-info{min-width:0;flex:1;display:grid;gap:3px;font-size:13px;overflow-wrap:anywhere}
+.conversation-product-info small{color:var(--muted);font-size:11px}
+.conversation-product-info>a{font-weight:750;font-size:15px;color:var(--chat-accent);text-decoration:underline;text-underline-offset:3px}
+.conversation-product-info details{font-size:12px;max-height:110px;overflow:auto}
+.conversation-product-info summary{cursor:pointer;color:var(--chat-accent);font-weight:600}
+.conversation-product-info details p{margin:4px 0}
+@media(max-width:780px){.conversation-product{padding:9px 12px;gap:9px}.conversation-product .shop-product-photo{width:48px;height:48px}.conversation-product-info details{max-height:70px}}
+@media(max-height:480px){.conversation-product .shop-product-photo{width:36px;height:36px}.conversation-product-info details{max-height:45px}}

@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom'
 gsap.registerPlugin(ScrollTrigger)
 
 
-export default function login() {
+export default function SignUp() {
 
     const navigate = useNavigate();
     // React Variables

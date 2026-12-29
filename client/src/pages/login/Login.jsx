@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react'
+import React, {useState} from 'react'
 import {Link} from 'react-router-dom'
 import bgImg from '../../assets/login.jpg'
 import {useGSAP} from '@gsap/react'
@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import {toast} from 'react-toastify'
 gsap.registerPlugin(ScrollTrigger)
 
-export default function login() {
+export default function Login() {
 
     const navigate = useNavigate();
 

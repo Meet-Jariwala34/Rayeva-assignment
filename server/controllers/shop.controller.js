@@ -2,6 +2,7 @@ const mongoose=require('mongoose');
 const Product=require('../models/product.model');
 const Order=require('../models/order.model');
 const {validId,listing,cartInput,quote,orderRef,stages,canAdvance,escapeRegex}=require('../services/shop');
+const {decodeImage,imagePath,internalImage}=require('../services/productImage');
 const fields='_id name description category subCategory seoTags filter pricePaise imageUrl published stock demoSku';
 const orderFields='orderId status trackingNumber items totalAmount totalAmountPaise createdAt paymentMethod';
 const fail=(res,status,message)=>res.status(status).json({success:false,message});
@@ -62,7 +63,15 @@ async function adminCatalog(req,res,next){try{const page=pageNumber(req.query.pa
 async function updateProduct(req,res,next){
  if(!validId(req.params.id))return fail(res,400,'Invalid product.');
  const data=listing(req.body);const expected=req.body?.expectedStock;if(!data||!(expected===null||Number.isSafeInteger(expected)&&expected>=0))return fail(res,400,'Enter a product name, valid price, stock and optional HTTPS image URL.');
- try{const product=await Product.findOneAndUpdate({_id:req.params.id,stock:expected},{$set:data},{new:true,runValidators:true}).select(fields).lean();if(!product)return fail(res,409,'Product or stock changed. Refresh the catalog before saving.');res.json({success:true,product});}catch(e){next(e);}
+ const filter={_id:req.params.id,stock:expected};
+ if(req.body.imageUpload!==undefined){
+  const bytes=decodeImage(req.body.imageUpload);if(!bytes)return fail(res,400,'Upload a valid JPEG image up to 400 KB and 1200 pixels per side.');
+  data.imageData=bytes;data.imageUrl=imagePath(req.params.id,bytes);
+ }else if(internalImage.test(data.imageUrl)){
+  if(internalImage.exec(data.imageUrl)[1]!==req.params.id)return fail(res,400,'Invalid product image.');
+  filter.imageUrl=data.imageUrl;
+ }
+ try{const product=await Product.findOneAndUpdate(filter,{$set:data},{new:true,runValidators:true}).select(fields).lean();if(!product)return fail(res,409,'Product or stock changed. Refresh the catalog before saving.');res.json({success:true,product});}catch(e){next(e);}
 }
 async function adminOrders(req,res,next){try{const page=pageNumber(req.query.page);const filter=stages.includes(req.query.status)?{status:req.query.status}:{};const [orders,total]=await Promise.all([Order.find(filter).select(orderFields).sort({createdAt:-1}).skip((page-1)*20).limit(20).lean(),Order.countDocuments(filter)]);res.json({success:true,orders,total,page,perPage:20});}catch(e){next(e);}}
 async function advance(req,res,next){
@@ -74,8 +83,17 @@ async function detail(req,res,next){
  if(!validId(req.params.id))return fail(res,404,'Product not found.');
  try{const product=await Product.findOne({_id:req.params.id,published:true,pricePaise:{$gt:0}}).select(fields).lean();if(!product)return fail(res,404,'Product not found.');res.json({success:true,product});}catch(e){next(e);}
 }
+async function productImage(req,res,next){
+ if(!validId(req.params.id))return fail(res,404,'Image not found.');
+ try{
+  const admin=req.path.startsWith('/admin/');
+  const p=await Product.findOne({_id:req.params.id,...(admin?{}:{published:true,pricePaise:{$gt:0}})}).select('imageData imageUrl').exec();
+  if(!p?.imageData||!internalImage.test(p.imageUrl)||req.query.v!==internalImage.exec(p.imageUrl)[2])return fail(res,404,'Image not found.');
+  res.set({'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':admin?'private, no-store':'public, max-age=300'}).send(Buffer.from(p.imageData));
+ }catch(e){next(e);}
+}
 const {seedDemoProducts}=require('../services/demoCatalog');
 async function demoCatalog(req,res,next){
  try{await seedDemoProducts(Product);res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
 }
-module.exports={searchConditions,detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};
+module.exports={productImage,searchConditions,detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};

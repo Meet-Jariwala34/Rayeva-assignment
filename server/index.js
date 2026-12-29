@@ -7,6 +7,8 @@ const app=express(), server=http.createServer(app);
 const origins=(process.env.CLIENT_ORIGINS || 'https://rayeva-assignment.vercel.app,http://localhost:5173').split(',').map(x=>x.trim());
 const corsOptions={origin:(origin,cb)=>cb(null,!origin||origins.includes(origin)),methods:['GET','POST'],allowedHeaders:['Content-Type','Authorization','token']};
 app.use(cors(corsOptions));
+// Larger payloads are permitted only for authenticated listing saves.
+app.post('/shop/admin/products/:id',require('./controllers/authenticate.controllers').authAdmin,express.json({limit:'600kb'}));
 app.use(express.json({limit:'64kb'}));
 const io=new Server(server,{cors:corsOptions,allowRequest:(req,cb)=>cb(null,!req.headers.origin||origins.includes(req.headers.origin))});
 app.set('socketio',io);
@@ -26,7 +28,7 @@ app.use('/shop',require('./routes/shop.route'));
 app.use((err,req,res,next)=>{
   if(res.headersSent)return next(err);
   console.error('Request failed:',err.name);
-  res.status(err.status===400?400:500).json({success:false,message:'Unable to complete request.'});
+  res.status(err.status===413?413:err.status===400?400:500).json({success:false,message:err.status===413?'Image or request is too large. Choose a smaller image.':'Unable to complete request.'});
 });
 async function start(){
   if(!process.env.MONGO_URI || !process.env.JWT_KEY) throw new Error('Missing required configuration');

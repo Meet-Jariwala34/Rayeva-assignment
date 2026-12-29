@@ -1,11 +1,12 @@
 const crypto=require('node:crypto');
+const {internalImage}=require('./productImage');
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{24}$/i.test(id);
 const validPrice=p=>Number.isSafeInteger(p)&&p>0&&p<=100000000;
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 function listing(body={}){
  const name=text(body.name,100),imageUrl=text(body.imageUrl,500),pricePaise=body.pricePaise,published=body.published,stock=body.stock;
  if(!name||!validPrice(pricePaise)||typeof published!=='boolean'||!Number.isSafeInteger(stock)||stock<0||stock>1000000)return null;
- if(imageUrl){try{const u=new URL(imageUrl);if(u.protocol!=='https:'||u.username||u.password)return null;}catch{return null;}}
+ if(imageUrl&&!internalImage.test(imageUrl)){try{const u=new URL(imageUrl);if(u.protocol!=='https:'||u.username||u.password)return null;}catch{return null;}}
  return {name,imageUrl,pricePaise,published,stock};
 }
 function cartInput(items){
