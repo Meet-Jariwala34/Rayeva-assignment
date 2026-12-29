@@ -31,6 +31,11 @@ app.use((err,req,res,next)=>{
 async function start(){
   if(!process.env.MONGO_URI || !process.env.JWT_KEY) throw new Error('Missing required configuration');
   await mongoose.connect(process.env.MONGO_URI);
+  // This is a portfolio demo. Create labeled starter listings only on an empty catalog.
+  try {
+    const result=await require('./services/demoCatalog').initializeDemoCatalog(require('./models/product.model'),{enabled:process.env.DEMO_CATALOG_AUTOFILL!=='false'});
+    console.log('Demo catalog:',result);
+  } catch (e) { console.error('Demo catalog initialization failed:',e.name); }
   server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Rayeva API listening'));
 }
 if(require.main===module)start().catch(e=>{console.error('Startup failed:',e.name);process.exitCode=1;});

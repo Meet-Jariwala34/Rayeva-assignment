@@ -40,3 +40,6 @@
 [data-rayeva-theme="dark"] .rv-workspace :is(.rv-error,.rv-chat-error,.rv-mood.urgent){background:#442c29;color:#ffd4ca}
 [data-rayeva-theme="dark"] .rv-workspace .rv-notice{background:#284333;color:#bce3c1}
 .shop-admin-auth{padding:20px 0;min-height:100vh}.shop-admin-auth .shop-auth-inner>.shop-theme-toggle{margin-left:15px}.shop-admin-auth .shop-auth-page{margin-top:20px}
+.shop-register-link{font-size:13px;font-weight:700;white-space:nowrap;color:var(--green)!important;border:1px solid var(--line);border-radius:8px;padding:9px 12px}.shop-nav .shop-mobile-account{display:none}.shop-session-note{display:flex;flex-direction:column;gap:8px}.shop-session-note>div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.shop-session-note small{color:inherit}.shop-session-note .shop-text-link{color:inherit!important}
+@media(max-width:850px){.shop-nav-actions{gap:9px}.shop-register-link{display:none}}
+@media(max-width:650px){.shop-nav .shop-mobile-account{display:block}}

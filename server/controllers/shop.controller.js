@@ -73,12 +73,8 @@ async function detail(req,res,next){
  if(!validId(req.params.id))return fail(res,404,'Product not found.');
  try{const product=await Product.findOne({_id:req.params.id,published:true,pricePaise:{$gt:0}}).select(fields).lean();if(!product)return fail(res,404,'Product not found.');res.json({success:true,product});}catch(e){next(e);}
 }
-const demos=[
- {demoSku:'care',name:'Everyday Care Kit',description:'Demo listing: a personal care essentials kit.',category:'Personal care',pricePaise:49900,stock:5,seoTags:['care','essentials'],filter:['Personal care']},
- {demoSku:'kitchen',name:'Reusable Kitchen Set',description:'Demo listing: everyday kitchen accessories.',category:'Home & kitchen',pricePaise:79900,stock:1,seoTags:['kitchen','reusable'],filter:['Home']},
- {demoSku:'daily',name:'Daily Essentials Bundle',description:'Demo listing: a bundle for everyday use.',category:'Everyday essentials',pricePaise:34900,stock:8,seoTags:['daily','essentials'],filter:['Lifestyle']}
-];
+const {seedDemoProducts}=require('../services/demoCatalog');
 async function demoCatalog(req,res,next){
- try{await Product.bulkWrite(demos.map(p=>({updateOne:{filter:{demoSku:p.demoSku},update:{$setOnInsert:{...p,published:true}},upsert:true}})),{ordered:false});res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
+ try{await seedDemoProducts(Product);res.json({success:true,message:'Demo products are ready. Existing listings and stock were not overwritten.'});}catch(e){next(e);}
 }
 module.exports={detail,demoCatalog,catalog,cartQuote,checkout,orders,adminCatalog,updateProduct,adminOrders,advance};
