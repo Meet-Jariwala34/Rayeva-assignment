@@ -4,8 +4,9 @@
   "description": "Uses the AI ( Gemini for response and categories suggestion ) , also handling routes and request and authentication.",
   "main": "index.js",
   "scripts": {
-    "server":"nodemon index.js",
-    "start": "node index.js"
+    "server": "nodemon index.js",
+    "start": "node index.js",
+    "test": "node --test tests/*.test.js"
   },
   "author": "",
   "license": "ISC",

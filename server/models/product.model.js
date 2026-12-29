@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 //Schemas
 const productSchema = new mongoose.Schema({
+    name: { type: String, trim: true, maxlength: 100 }, // additive for existing products
     //The description that is given by the employee to the company
     description : {
         type : String,

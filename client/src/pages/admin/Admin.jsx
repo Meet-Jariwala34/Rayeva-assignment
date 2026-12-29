@@ -1,323 +1,97 @@
-import React, {useState, useEffect} from 'react';
-import { PackageSearch } from 'lucide-react';
-import Replying from './Replying';
-import axios from 'axios';
-import {toast} from 'react-toastify';
-import {backendUrl} from '../../App';
-import { useNavigate } from 'react-router-dom';
-import Loader from '../../components/Loader';
-import gsap from 'gsap';
+import {useEffect,useRef,useState} from 'react';
+import {Link,useNavigate} from 'react-router-dom';
+import {ArrowRight,Check,ChevronRight,CircleAlert,Leaf,MessageCircle,PackagePlus,RefreshCw,Sparkles,WifiOff} from 'lucide-react';
 import {io} from 'socket.io-client';
-const socketBackend = import.meta.env.VITE_BACKEND_URL
-const socket = io(socketBackend);
+import gsap from 'gsap';
+import {api,auth,errorMessage} from '../../services/workspace';
+import '../../workspace.css';
 
-export default function Admin() {
-    const navigate = useNavigate();
-    const [userList, setUserList] = useState([]);
-    const [isVerified, setIsVerified] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isResponse, setIsResponse] = useState(null);
-    const [isDes, setIsDes] = useState("");
-    const expired = localStorage.getItem('expired');
-    const token = localStorage.getItem('token');
-    let minimumDelay
-
-    const fetchUsers = async () => {
-        try {
-            const res = await axios.get(backendUrl+"/user/fetchUser");
-            console.log(res)
-            if(res.data.success){
-                console.log(res.data.message)
-                setUserList(res.data.userData);
-            }else{
-                console.log("Fail to fetch the users")
-            }
-        } catch (error) {
-            console.log("Error from fetchUser catch");
-            toast.error(error.message);
-            console.log(error);
-        }
+const moodLabel = mood => mood < 0 ? 'Needs attention' : mood > 0 ? 'Satisfied' : 'Neutral';
+const previewText = user => user.lastConversation?.at(-1)?.content || 'No messages';
+const mergeUser=(users,user)=>[user,...users.filter(x=>x._id!==user._id)];
+function Tags({values,onChange,placeholder}) {
+  const [draft,setDraft]=useState('');
+  function add(){const v=draft.trim();if(v && values.length<10&&!values.includes(v)){onChange([...values,v.slice(0,64)]);setDraft('');}}
+  return <div className="rv-tags">{values.map(v=><span className="rv-tag" key={v}>{v}<button type="button" aria-label={'Remove '+v} onClick={()=>onChange(values.filter(x=>x!==v))}>×</button></span>)}<input aria-label={placeholder} placeholder={placeholder} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();add();}}}/><button className="rv-add" type="button" onClick={add}>Add</button></div>;
+}
+export default function Admin(){
+  const navigate=useNavigate(), root=useRef(null), resultRef=useRef(null), activeRequest=useRef(false);
+  const token=localStorage.getItem('token');
+  const [verified,setVerified]=useState(false),[loading,setLoading]=useState(true),[connection,setConnection]=useState('Connecting'),[users,setUsers]=useState([]),[selected,setSelected]=useState(null),[filter,setFilter]=useState('all'),[name,setName]=useState(''),[description,setDescription]=useState(''),[result,setResult]=useState(null),[busy,setBusy]=useState(''),[notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[inboxError,setInboxError]=useState('');
+  useEffect(()=>{
+    if(!token){navigate('/admin-login',{replace:true});return;}
+    let cancelled=false, socket;
+    async function load(concurrent=false){
+      try{
+        const res=await api.get('/user/fetchUser',auth(token));
+        if(!cancelled){setUsers(prev=>concurrent?[...new Map([...prev,...res.data.userData].sort((a,b)=>new Date(a.lastConversationAt||0)-new Date(b.lastConversationAt||0)).map(u=>[u._id,u])).values()].sort((a,b)=>new Date(b.lastConversationAt||0)-new Date(a.lastConversationAt||0)):res.data.userData);setInboxError('');}
+      }catch(e){if(!cancelled)setInboxError(errorMessage(e));}
     }
-
-    useEffect(() => {
-        const now = Date.now();
-        if(now > expired){
-            toast.error("You are not logged-in !!");
-            navigate('/admin-login');
-        }else{
-            minimumDelay = new Promise(resolve => setTimeout(resolve, 2000)); // 2 seconds
-            handleVerify();
-        }
-
-        socket.emit("admin-join")
-        fetchUsers();
-
-        socket.on("updated-data",(data)=>{
-            setUserList(prev => {
-                const existingIndex = prev.findIndex(u => u.name === data.name);
-    if (existingIndex !== -1) {
-        // Update existing user and move to top
-        const updatedList = [...prev];
-        updatedList[existingIndex] = data;
-        return [updatedList[existingIndex], ...updatedList.filter((_, i) => i !== existingIndex)];
+    async function init(){
+      try{await api.get('/verify/admin',auth(token));if(cancelled)return;setVerified(true);await load();if(cancelled)return;
+        socket=io(api.defaults.baseURL,{auth:{token},autoConnect:false});
+        socket.on('connect',()=>{setConnection('Live');load(true);});
+        socket.on('disconnect',()=>setConnection('Reconnecting'));
+        socket.on('connect_error',()=>setConnection('Offline'));
+        socket.on('updated-data',u=>{if(u?._id)setUsers(prev=>mergeUser(prev,u));});
+        socket.connect();
+      }catch(e){if(!cancelled){if(e.response?.status===401)navigate('/admin-login',{replace:true});else setFailure(errorMessage(e));}}
+      finally{if(!cancelled)setLoading(false);}
     }
-    // New user? Add to top
-    toast.info("Users are updated")
-    return [data, ...prev];
-})
-        })
-
-        return () => {
-        socket.off("updated-data"); // This "unplugs" the ear when you leave the page
-    };
-        
-    },[])
-
-
-    const handleOnChange = (e) => {
-        setIsDes(e.target.value);
-    }
-
-    const handleOnInput = (e) => {
-        e.target.style.height = "auto";
-        e.target.style.height = `${e.target.scrollHeight}px`;
-    }
-
-    const handleCancle = () => {
-        setIsResponse(null)
-    }
-
-    const handleVerify = async () => {
-        try {
-            const res = await axios.get(backendUrl+"/verify/admin", {headers : {token : token}});
-
-            await Promise.all([res, minimumDelay]);
-            if(res.data.success){
-                setIsVerified(true)
-            }else{
-                navigate("/admin-login");
-            }
-
-        } catch (error) {
-            console.log("The error from the catch block")
-            console.log(error);
-        }
-    }
-
-    const handleGenerate = async () => {
-        try {
-
-            setIsLoading(true);
-            const res = await axios.post(backendUrl+"/ai/generate",{description : isDes})
-
-            if(res != null){
-                setIsResponse(res.data.result)
-                console.log(res)
-                setIsLoading(false);
-            }else{
-                console.log("The res is empty ")
-                setIsLoading(false);
-            }
-            
-        } catch (error) {
-            console.log("The error from the outter try catch")
-            console.log(error)
-        }
-    }
-
-    const handleApprove = async () => {
-        try {
-            setIsResponse(null)
-            const product = {
-                description : isDes ,
-                category : isResponse.category ,
-                subCategory : isResponse.subcategory,
-                seoTags : isResponse.seo_tags ,
-                filter : isResponse.filters,
-                response : isResponse
-            }
-            const res = await axios.post(backendUrl+"/ai/insert",product)
-
-            console.log(res.data.success);
-
-            if(res.data.success){
-                toast.success(res.data.message)
-                setIsDes("");
-            }
-
-        } catch (error) {
-            console.log("The error from handleApprove outter")
-            console.log(error)
-        }
-    }
-
-    if(!isVerified){
-        return (<Loader/>)
-    }
-
-
-    const demoData = [
-    {
-    name: "Meet", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Help me!"}], 
-    mood: -1 
-  }, // ✅ Active & Urgent
-    {
-    name: "Guest_102", 
-    lastConversation: [{role: "bot", content: "Hi"}], 
-    mood: 1 
-  }, // ❌ Ghost User (Length 1)
-    {
-    name: "Aman", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Thanks!"}], 
-    mood: 1 
-  }, // ✅ Active & Happy
-  { 
-    name: "Aarav Sharma", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "My payment failed but money was deducted!"}], 
-    mood: -1,
-    time: "2 mins ago"
-  }, // 🔥 URGENT: High Escalation
-  { 
-    name: "Sanya Iyer", 
-    lastConversation: [{role: "bot", content: "Welcome! How can I help?"}, {role: "user", content: "I love the new mountain trekking guide, thanks!"}], 
-    mood: 1,
-    time: "5 mins ago"
-  }, // ✅ SATISFIED: Positive Feedback
-  { 
-    name: "John Doe", 
-    lastConversation: [{role: "bot", content: "Hello!"}], 
-    mood: 1,
-    time: "Just now"
-  }, // 👻 GHOST: Should be filtered out (Length = 1)
-  { 
-    name: "Rohan Varma", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Where can I find the terms and conditions?"}], 
-    mood: 0,
-    time: "15 mins ago"
-  }, // 💬 NEUTRAL: Simple Inquiry
-  { 
-    name: "Priya Das", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "The app keeps crashing when I upload photos. Fix it!!"}], 
-    mood: -0.8,
-    time: "8 mins ago"
-  }, // ⚠️ ESCALATED: Frustrated user
-  { 
-    name: "Vikram Singh", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Can I get a discount for a group of 10?"}], 
-    mood: 0.2,
-    time: "25 mins ago"
-  }, // 💬 NEUTRAL: Potential Customer
-  { 
-    name: "Unknown Guest", 
-    lastConversation: [{role: "bot", content: "Hi"}], 
-    mood: 1,
-    time: "1 hour ago"
-  }, // 👻 GHOST: Should be filtered out (Length = 1)
-  { 
-    name: "Ananya Rao", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "This is the worst service I have ever used. Refund me."}], 
-    mood: -1,
-    time: "1 min ago"
-  }, // 🔥 URGENT: High Escalation (Angry)
-  { 
-    name: "Chris Evans", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Is the Manali trip available in December?"}], 
-    mood: 0.1,
-    time: "40 mins ago"
-  }, // 💬 NEUTRAL: General Question
-  { 
-    name: "Meera Patel", 
-    lastConversation: [{role: "bot", content: "Hi"}, {role: "user", content: "Thank you for the quick response, very helpful!"}], 
-    mood: 0.9,
-    time: "12 mins ago"
-  }  // ✅ SATISFIED: Polite user
-];
-
-    gsap.to(".escalated-card-border", {
-  boxShadow: "0px 0px 15px 8px rgba(255, 0, 0, 0.6)",
-  repeat: -1,
-  yoyo: true,
-  duration: 1,
-  ease: "sine.inOut"
-});
-
-// Your logic:
-const displayUsers = demoData.filter(user => user.lastConversation.length > 1);
-
-    return (
-    <div className='h-auto w-screen flex flex-col bg-black relative' >
-
-        {/* Only visible when the ai is thinking ... */}
-        
-            {isLoading && <Replying/>}
-
-            {!isLoading && isResponse && (
-        <div className="results-area h-auto w-auto px-2 py-8 bg-[rgba(255,255,255,0.7)] rounded-2xl top-40 relative text-left flex flex-col gap-3 items-center font-bold ">
-            {/* Your SEO Tags and Category Cards here */}
-            <div className='flex items-center category h-auto w-auto gap-3'><span className='h-auto w-auto p-3 bg-gray-400 rounded'>Category </span>:<span className='h-auto w-auto p-3 bg-green-300 rounded'>{isResponse.category || "Uncategorized"}</span></div>
-            <div className='flex items-center subcategory h-auto w-auto gap-3'><span className='h-auto w-auto p-3 bg-gray-400 rounded'>Sub-Category </span>:<span className='h-auto w-auto bg-green-300  p-3 rounded'>{isResponse.subcategory || "Unsubcategorized"}</span></div>
-            <div className='flex items-center subcategory h-auto w-auto gap-1'><span className='h-auto w-auto p-3 bg-gray-400 rounded'>SEO_TAGS </span>:
-                {
-                    isResponse.seo_tags.map(
-                        (tag,idx)=>(
-                            <div className='h-auto w-auto bg-green-300  p-2 rounded' key={idx}>
-                                <p>{tag}</p>
-                            </div>
-                        )
-                    ) || "No Tags"
-                }
-            </div>
-            <div className='flex items-center subcategory h-auto w-auto gap-1'><span className='h-auto w-auto p-3 bg-gray-400 rounded'>FILTERS </span>:
-                {
-                    isResponse.filters.map(
-                        (filter,idx)=>(
-                            <div className='h-auto w-auto bg-green-300  p-3 rounded' key={idx}>
-                                <p>{filter}</p>
-                            </div>
-                        )
-                    ) || "No Filters"
-                }
-            </div>
-            <div className='flex flex-row gap-3 h-auto w-auto mt-5'>
-                <div onClick={handleCancle} className='h-auto cursor-pointer w-auto p-2 font-bold rounded bg-red-400 text-white'><button className='cursor-pointer'>Cancle</button></div>
-                <div onClick={handleApprove} className='h-auto cursor-pointer w-auto p-2 font-bold rounded bg-green-500 text-white'><button className='cursor-pointer'>Approve</button></div>
-            </div>
-        </div>
-    )}
-        
-
-        <div className='h-screen w-full flex justify-center items-center'>
-            <div className='h-auto w-8/10 flex flex-row justify-between items-end rounded-2xl font-medium bg-gray-300'>
-                <div className='h-auto w-8/10'><textarea onChange={handleOnChange} value={isDes} rows={1} onInput={handleOnInput} className='h-auto resize-none p-3 min-h-8 flex flex-wrap max-h-120 w-full outline-none border-none'  placeholder='Enter the description of Product'/></div>
-                <div><button onClick={handleGenerate} className='h-12 cursor-pointer overflow-hidden w-auto p-3 bg-gray-500 text-white font-medium text-2xl flex flex-row items-center gap-1.5 rounded-2xl'><PackageSearch /> Generate</button></div>
-            </div>
-        </div>
-
-        {/* Chats */}
-        <div className='h-screen w-full flex flex-col items-center gap-6 bg-black p-3'>
-            {
-                userList.filter(u => u.mood < 0 ).map((user,idx)=>(
-                    <div key={idx} className="h-12 escalated-card-border w-80/100 flex justify-center items-center bg-red-600 rounded-2xl relative">
-                        <div className='h-10 overflow-hidden w-99/100 p-2 flex flex-row items-center rounded-2xl bg-gray-400 text-white'>
-                            <div className='h-full w-2/10 border-r-white border-r-2 text-lg overflow-hidden font-bold flex items-center justify-center'>{user.name}</div>
-                            <div className='flex p-1 flex-row items-center justify-start w-7/10 overflow-x-scroll'><span className='text-lg whitespace-nowrap w-2/7'>Last Conversation : </span><div className='flex flex-row items-baseline-last font-bold overflow-x-scroll text-red-700 whitespace-nowrap'>{user.lastConversation[user.lastConversation.length - 1].content}</div></div>
-                            <div className='flex p-1 gap-5 flex-row items-center justify-start absolute top-2 right-4'><div className='flex flex-row items-baseline-last font-bold text-red-700'>Escalated</div></div>
-                        </div>
-                    </div>
-                ))}
-
-            { userList.filter(u => u.mood > 0 ).map((user,idx)=>(
-                    <div key={idx} className="h-12 w-80/100 flex justify-center items-center bg-green-600 rounded-2xl relative">
-                        <div className='h-10 overflow-hidden w-99/100 p-2 flex flex-row items-center rounded-2xl bg-gray-400 text-white'>
-                            <div className='h-full w-2/10 border-r-white border-r-2 text-lg overflow-y-hidden font-bold flex items-center justify-center'>{user.name}</div>
-                            <div className='flex p-1 flex-row items-center justify-start w-7/10 overflow-x-scroll'><span className='text-lg whitespace-nowrap w-2/7'>Last Conversation : </span><div className='flex flex-row items-baseline-last font-bold overflow-x-scroll text-green-700 whitespace-nowrap'>{user.lastConversation[user.lastConversation.length - 1].content}</div></div>
-                            <div className='flex p-1 gap-5 flex-row items-center justify-start absolute top-2 right-4'><div className='flex flex-row items-baseline-last font-bold text-green-700'>Resolved</div></div>
-                        </div>
-                    </div>
-                ))
-            }
-        </div>
-    </div>
-    )
+    init();return()=>{cancelled=true;socket?.disconnect();socket?.removeAllListeners();};
+  },[token,navigate]);
+  useEffect(()=>{
+    if(!verified||!root.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const ctx=gsap.context(()=>gsap.from('.rv-enter',{y:14,opacity:0,duration:.42,stagger:.07,ease:'power2.out'}),root);
+    return()=>ctx.revert();
+  },[verified]);
+  const hasResult=Boolean(result);
+  useEffect(()=>{
+    if(!hasResult||!resultRef.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const tween=gsap.fromTo(resultRef.current,{y:10,opacity:.65},{y:0,opacity:1,duration:.32,ease:'power2.out'});
+    return()=>tween.kill();
+  },[hasResult]);
+  const visible=users.filter(u=>filter==='all'||(filter==='urgent'&&u.mood<0));
+  const current=visible.find(u=>u._id===selected)||visible[0];
+  async function generate(e){
+    e.preventDefault();if(activeRequest.current)return;
+    activeRequest.current=true;setBusy('generate');setFailure('');setNotice('');setResult(null);
+    try{const r=await api.post('/ai/generate',{name,description},auth(token));setResult(r.data.result);}
+    catch(e){setFailure(errorMessage(e));}finally{activeRequest.current=false;setBusy('');}
+  }
+  async function approve(){
+    if(!result||activeRequest.current)return;
+    activeRequest.current=true;setBusy('save');setFailure('');
+    try{await api.post('/ai/insert',{name,description,category:result.category,subCategory:result.subcategory,seoTags:result.seo_tags,filter:result.filters},auth(token));setNotice('Product saved successfully.');setResult(null);setName('');setDescription('');}
+    catch(e){setFailure(errorMessage(e));}finally{activeRequest.current=false;setBusy('');}
+  }
+  function logout(){localStorage.removeItem('token');localStorage.removeItem('expired');navigate('/admin-login');}
+  if(!verified)return <div className="rv-workspace rv-center"><div className="rv-card"><Leaf size={28}/><h2>{loading?'Opening workspace…':'Unable to open workspace'}</h2>{failure&&<p>{failure}</p>}<Link to="/admin-login">Return to sign in</Link></div></div>;
+  return <div ref={root} className="rv-workspace">
+    <header className="rv-topbar"><Link className="rv-brand" to="/"><span className="rv-logo"><Leaf size={22}/></span>Rayeva</Link><div className="rv-top-actions"><span className={'rv-status '+(connection==='Live'?'rv-online':'')}>{connection==='Live'?<i/>:<WifiOff size={14}/>} {connection}</span><button className="rv-ghost" onClick={logout}>Sign out</button></div></header>
+    <main className="rv-shell">
+      <section className="rv-heading rv-enter"><div><p className="rv-kicker">ADMIN WORKSPACE</p><h1>Commerce dashboard</h1><p>Manage product intelligence and keep customer conversations in view.</p></div></section>
+      <div className="rv-stat-grid rv-enter"><div className="rv-stat"><MessageCircle size={19}/><span>Conversations</span><strong>{users.length}</strong></div><div className="rv-stat"><CircleAlert size={19}/><span>Needs attention</span><strong>{users.filter(u=>u.mood<0).length}</strong></div><div className="rv-stat"><Check size={19}/><span>Satisfied</span><strong>{users.filter(u=>u.mood>0).length}</strong></div></div>
+      <div className="rv-admin-grid">
+        <section className="rv-card rv-enter">
+          <div className="rv-card-title"><span className="rv-feature-icon"><PackagePlus size={22}/></span><div><h2>Product intelligence</h2><p>Generate catalog metadata from just two fields.</p></div></div>
+          <form onSubmit={generate} className="rv-form">
+            <label>Product name<input required maxLength={100} value={name} disabled={Boolean(busy)||Boolean(result)} onChange={e=>setName(e.target.value)} placeholder="e.g. Bamboo toothbrush"/></label>
+            <label>One-line description<input required maxLength={180} value={description} disabled={Boolean(busy)||Boolean(result)} onChange={e=>setDescription(e.target.value)} placeholder="e.g. Bamboo handle with soft nylon bristles"/><small>{description.length}/180 characters</small></label>
+            {!result&&<button className="rv-primary" disabled={!name.trim()||!description.trim()||Boolean(busy)}><Sparkles size={17}/>{busy==='generate'?'Generating suggestions…':'Generate suggestions'}<ArrowRight size={17}/></button>}
+          </form>
+          {failure&&<div className="rv-error" role="alert">{failure}</div>}
+          {notice&&<div className="rv-notice" role="status"><Check size={16}/>{notice}</div>}
+          {result&&<div ref={resultRef} className="rv-result"><div className="rv-result-head"><h3>Review AI suggestions</h3><button className="rv-ghost" disabled={Boolean(busy)} onClick={()=>setResult(null)}>Edit input</button></div><div className="rv-form"><label>Category<input value={result.category} maxLength={80} onChange={e=>setResult({...result,category:e.target.value})}/></label><label>Subcategory<input value={result.subcategory} maxLength={80} onChange={e=>setResult({...result,subcategory:e.target.value})}/></label><label>Search tags</label><Tags values={result.seo_tags} onChange={v=>setResult({...result,seo_tags:v})} placeholder="Add tag"/><label>Product filters</label><Tags values={result.filters} onChange={v=>setResult({...result,filters:v})} placeholder="Add filter"/><small>Review every claim before saving. Certifications should only be included if verified.</small><button className="rv-primary" onClick={approve} disabled={Boolean(busy)||!result.category.trim()||!result.subcategory.trim()||!result.seo_tags.length}><Check size={17}/>{busy==='save'?'Saving…':'Approve and save'}</button></div></div>}
+        </section>
+        <section className="rv-card rv-enter rv-inbox">
+          <div className="rv-card-title"><span className="rv-feature-icon"><MessageCircle size={22}/></span><div><h2>Support inbox</h2><p>Live conversation updates and sentiment.</p></div></div>
+          <div className="rv-inbox-toolbar"><div className="rv-tabs"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>All</button><button className={filter==='urgent'?'active':''} onClick={()=>setFilter('urgent')}>Needs attention</button></div><button className="rv-icon-button" aria-label="Refresh inbox" onClick={async()=>{try{const r=await api.get('/user/fetchUser',auth(token));setUsers(r.data.userData);setInboxError('');}catch(e){setInboxError(errorMessage(e));}}}><RefreshCw size={17}/></button></div>
+          {inboxError&&<p className="rv-error" role="alert">{inboxError}</p>}
+          <div className="rv-inbox-list">{visible.length?visible.map(u=><button key={u._id} className={'rv-inbox-row '+(current?._id===u._id?'selected':'')} onClick={()=>setSelected(u._id)}><span className="rv-avatar">{u.name?.slice(0,1).toUpperCase()||'?'}</span><span className="rv-inbox-info"><strong>{u.name}</strong><small>{previewText(u)}</small></span><span className={'rv-mood '+(u.mood<0?'urgent':'')}>{moodLabel(u.mood)}</span><ChevronRight size={15}/></button>):<div className="rv-empty"><MessageCircle size={28}/><p>No {filter==='urgent'?'urgent ':''}conversations yet.</p><span>Customer messages appear here automatically.</span></div>}</div>
+          {current&&<div className="rv-thread"><h3>{current.name}'s conversation</h3><div className="rv-thread-messages">{current.lastConversation?.map((m,i)=><div key={i} className={'rv-mini-message '+(m.role==='user'?'user':'')}><small>{m.role==='user'?'Customer':'Rayeva AI'}</small><p>{m.content}</p></div>)}</div></div>}
+        </section>
+      </div>
+    </main>
+  </div>;
 }

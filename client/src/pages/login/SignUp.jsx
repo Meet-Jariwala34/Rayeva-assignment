@@ -4,7 +4,7 @@ import bgImg from '../../assets/login.jpg'
 import {useGSAP} from '@gsap/react'
 import {gsap} from 'gsap'
 import {ScrollTrigger} from 'gsap/ScrollTrigger'
-import {backendUrl} from '../../App'
+import {backendUrl} from '../../services/workspace'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { useNavigate } from 'react-router-dom'
@@ -113,3 +113,4 @@ export default function login() {
     </div>
     )
 }
+
