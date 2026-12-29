@@ -1,5 +1,5 @@
-import React from 'react'
-import {Routes, Route} from 'react-router-dom'
+import {lazy,Suspense} from 'react'
+import {Routes, Route, useLocation} from 'react-router-dom'
 import Home from './pages/home/Home'
 import Nav from './components/Nav'
 import Footer from './components/Footer'
@@ -8,19 +8,19 @@ import Login from './pages/login/Login'
 import LoginAdmin from './pages/login/LoginAdmin'
 import SignUp from './pages/login/SignUp'
 import NotFound from './pages/error/NotFound'
-import Admin from './pages/admin/Admin'
-import Customer from './pages/customer/Customer'
+const Admin=lazy(()=>import('./pages/admin/Admin'))
+const Customer=lazy(()=>import('./pages/customer/Customer'))
 import { ToastContainer } from 'react-toastify';
 
-// Importing the Backend Url
-export const backendUrl = import.meta.env.VITE_BACKEND_URL
 
 export default function App() {
+  const {pathname} = useLocation();
+  const workspace = ['/admin/dashboard','/user/chats'].includes(pathname);
   return (
     <div>
-      <Nav/>
+      {!workspace && <Nav/>}
       <ToastContainer/>
-      <Routes>
+      <Suspense fallback={<div role="status" className="p-8">Loading workspace…</div>}><Routes>
         <Route path='/' element={<Home/>}/>
         <Route path='/demo' element={<Demo/>}/>
         <Route path='/login' element={<Login/>}/>
@@ -29,8 +29,9 @@ export default function App() {
         <Route path='/admin/dashboard' element={<Admin/>}/>
         <Route path='/user/chats' element={<Customer/>}/>
         <Route path='/*' element={<NotFound/>}/>
-      </Routes>
-      <Footer/>
+      </Routes></Suspense>
+      {!workspace && <Footer/>}
     </div>
   )
 }
+

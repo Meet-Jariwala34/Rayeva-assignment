@@ -5,7 +5,7 @@ import {gsap} from 'gsap'
 import {ScrollTrigger} from 'gsap/ScrollTrigger'
 import axios from 'axios';
 import {useNavigate} from 'react-router-dom';
-import {backendUrl} from '../../App'
+import {backendUrl} from '../../services/workspace'
 import {toast} from 'react-toastify'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -104,3 +104,4 @@ export default function login() {
     </div>
     )
 }
+
