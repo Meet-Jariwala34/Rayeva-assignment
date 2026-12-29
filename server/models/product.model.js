@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 const productSchema = new mongoose.Schema({
     name: { type: String, trim: true, maxlength: 100 }, // additive for existing products
     pricePaise: {type:Number,min:1,max:100000000,validate:Number.isSafeInteger},
+    stock: {type:Number,min:0,max:1000000,validate:Number.isSafeInteger},
+    demoSku: {type:String,enum:["care","kitchen","daily"],unique:true,sparse:true},
     published: {type:Boolean,default:false},
     imageUrl: {type:String,default:"",maxlength:500},
     //The description that is given by the employee to the company
